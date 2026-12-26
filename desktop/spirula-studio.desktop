@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Spirula Studio
+Comment=SfM and Gaussian splatting
+Exec=/usr/local/bin/spirula
+Icon=/opt/spirula-studio/assets/icon_128.png
+Path=/workspace
+Terminal=false
+Categories=Graphics;3DGraphics;

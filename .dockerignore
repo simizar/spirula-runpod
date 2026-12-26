@@ -3,3 +3,6 @@
 !start-desktop.sh
 !init-rclone.py
 !download-gdrive.sh
+!lichtfeld.sh
+!trust-desktop-icons.sh
+!desktop/

@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Trust desktop icons
+Exec=/usr/local/bin/trust-desktop-icons.sh
+NoDisplay=true
+OnlyShowIn=XFCE;

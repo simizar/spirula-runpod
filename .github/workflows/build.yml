@@ -3,6 +3,7 @@ name: Build Spirula RunPod
 on:
   push:
     branches: [main]
+    paths-ignore: ['**.md']
   workflow_dispatch:
 
 concurrency:
@@ -14,8 +15,12 @@ permissions:
   packages: write
 
 jobs:
-  build:
+  # Rebuilt only when Dockerfile.lichtfeld changes; otherwise the published image is reused.
+  lichtfeld:
     runs-on: ubuntu-24.04
+    timeout-minutes: 355
+    outputs:
+      tag: ${{ steps.ref.outputs.tag }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -30,9 +35,68 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Validate shell scripts
-        run: bash -n start-desktop.sh download-gdrive.sh
+      - name: Look for an existing LichtFeld build
+        id: ref
+        env:
+          REPOSITORY: ghcr.io/${{ github.repository_owner }}/spirula-runpod
+        run: |
+          version=$(sed -n 's/^ARG LICHTFELD_TAG=//p' Dockerfile.lichtfeld)
+          hash=$(sha256sum Dockerfile.lichtfeld | cut -c1-12)
+          tag="lichtfeld-${version}-${hash}"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          if docker buildx imagetools inspect "$REPOSITORY:$tag" > /dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
 
+      - name: Free disk space
+        if: steps.ref.outputs.exists == 'false'
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      - name: Build and push LichtFeld Studio
+        if: steps.ref.outputs.exists == 'false'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Dockerfile.lichtfeld
+          push: true
+          platforms: linux/amd64
+          tags: ghcr.io/${{ github.repository_owner }}/spirula-runpod:${{ steps.ref.outputs.tag }}
+
+  build:
+    needs: lichtfeld
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Validate scripts
+        run: |
+          for script in start-desktop.sh download-gdrive.sh lichtfeld.sh trust-desktop-icons.sh; do
+            bash -n "$script"
+            # The kernel only honours a shebang in the first two bytes.
+            test "$(head -c 2 "$script")" = '#!'
+          done
+
+      # latest moves only on main, so a test build of a branch cannot replace it.
       - name: Build and push Docker image
         id: image
         uses: docker/build-push-action@v6
@@ -40,8 +104,10 @@ jobs:
           context: .
           push: true
           platforms: linux/amd64
+          build-args: |
+            LICHTFELD_IMAGE=ghcr.io/${{ github.repository_owner }}/spirula-runpod:${{ needs.lichtfeld.outputs.tag }}
           tags: |
-            ghcr.io/${{ github.repository_owner }}/spirula-runpod:latest
+            ${{ github.ref == 'refs/heads/main' && format('ghcr.io/{0}/spirula-runpod:latest', github.repository_owner) || '' }}
             ghcr.io/${{ github.repository_owner }}/spirula-runpod:sha-${{ github.sha }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
@@ -59,6 +125,17 @@ jobs:
             runuser -u studio -- firefox --version
             command -v vncserver
             command -v vulkaninfo
+            runuser -u studio -- spirula train --help > /dev/null
+            cat /opt/lichtfeld/SOURCE.txt
+            test -x /usr/local/bin/lichtfeld
+            for launcher in spirula-studio lichtfeld-studio; do
+              icon=$(sed -n "s/^Icon=//p" "/usr/share/applications/$launcher.desktop")
+              runuser -u studio -- test -r "$icon"
+            done
+            # Only the driver library, which the GPU host supplies, may be missing.
+            libraries=$(LD_LIBRARY_PATH=/opt/lichtfeld/lib ldd /opt/lichtfeld/bin/LichtFeld-Studio)
+            missing=$(grep "not found" <<< "$libraries" | grep -v "libcuda.so" || true)
+            if [[ -n "$missing" ]]; then echo "$missing" >&2; exit 1; fi
           '
 
       - name: Record immutable image reference

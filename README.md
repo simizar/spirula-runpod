@@ -1,13 +1,37 @@
+# 同梱アプリ（2026-12-26）
+
+| アプリ | バージョン | 起動 |
+|---|---|---|
+| Spirula Studio | v2026.12.15（Vulkan版） | デスクトップのアイコン、または端末で `spirula` |
+| LichtFeld Studio | v0.5.5（CUDA版） | デスクトップのアイコン、または端末で `lichtfeld` |
+
+- LichtFeld Studioの要件はNVIDIAドライバー570以上、Turing世代（compute capability 7.5）以上のGPU。Pod作成時の絞り込みではCUDA 12.8以上を選ぶ。
+- LichtFeld Studioは起動先のGPUに合わせた変換を初回起動時に行うため、最初だけ時間がかかる。
+- LichtFeld StudioはGPLv3。ビルド元のタグとコミットは `/opt/lichtfeld/SOURCE.txt`、ライセンスは `/opt/lichtfeld/LICENSE` にある。
+
+## バージョンを更新する
+
+- Spirula Studio: `Dockerfile` の `SPIRULA_TAG` と `SPIRULA_COMMIT` を両方変更する。
+- LichtFeld Studio: `Dockerfile.lichtfeld` の `LICHTFELD_TAG`、`LICHTFELD_COMMIT`、`VCPKG_COMMIT` を変更する。
+
+LichtFeld Studioは別イメージ（タグ `lichtfeld-バージョン-ハッシュ`）としてビルドし、`Dockerfile.lichtfeld` を変更しない限り再利用する。
+
+## ブランチで試す
+
+Actions → Build Spirula RunPod → Run workflow で対象ブランチを選ぶ。`latest` はmainのビルドでだけ更新されるので、ブランチのビルドで置き換わることはない。
+
+---
+
 # 追加機能の使い方（2026-11-04）
 
 - GUIブラウザ: Mozilla公式APTのFirefox DEB版（日本語パック・日本語フォント）。snap不要。XFCEのアプリ一覧からFirefoxを開くか、studio端末で `firefox` を実行。
 - Driveコピー: イメージに `/usr/local/bin/download-gdrive.sh` を配置。起動時の自動ダウンロードは行わない。
 - 起動時に `/workspace` と `/workspace/Spirula_Input` をstudioが書き込めるよう準備。既存フォルダ内部のファイル所有者は再帰変更しない。以前rootが作った既存ファイルは個別の権限修正が必要な場合がある。
-- CUDAベースイメージ、NVIDIA環境変数、SpirulaのコミットとVulkanビルド、KasmVNC 1.5.0、XFCE起動方法は維持。
+- CUDAベースイメージ、NVIDIA環境変数、SpirulaのVulkanビルド、KasmVNC 1.5.0、XFCE起動方法は維持。
 
 ## 1. ビルドする
 
-mainへ反映するとGitHub Actionsが自動ビルド。手動の場合は Actions → Build Spirula RunPod → Run workflow。
+mainへ反映するとGitHub Actionsが自動ビルド（README等の.mdだけの変更では動かない）。手動の場合は Actions → Build Spirula RunPod → Run workflow。
 完了後、Summaryの `ghcr.io/simizar/spirula-runpod@sha256:...` を控える。
 バージョンを特定できる `sha-コミットID` タグも付く。ビルドにはGoogle認証情報を渡さない。
 最後のsmoke testはブラウザ・コマンドの存在と秘密ファイルがないことを確認する。GPU/GUIの実動作はPodで確認する。
@@ -47,7 +71,7 @@ nvidia-smi
 vulkaninfo --summary
 ```
 
-Firefoxでページを開く。Spirula Studioは従来の方法で起動し、入力を開いて既知のGPU処理を試す。
+Firefoxでページを開く。Spirula StudioとLichtFeld Studioをアイコンから起動し、入力を開いて既知のGPU処理を試す。
 Podを再起動し、再びDriveコピーとSpirulaを確認してから旧Podを終了する。
 イメージのビルドだけでは既存Podは更新されない。
 
@@ -59,7 +83,7 @@ Podを再起動し、再びDriveコピーとSpirulaを確認してから旧Pod�
 
 ## 変更内容
 
-- ビルド時: rcloneをUbuntuパッケージから導入。既存のSpirulaコミット、Vulkan、CUDA、KasmVNC 1.5.0、XFCEは維持。
+- ビルド時: rcloneをUbuntuパッケージから導入。Vulkan、CUDA、KasmVNC 1.5.0、XFCEは維持。
 - 起動時（root必須）: マウント後の `/workspace` 自体だけをstudio所有・書込可能にする。既存データを再帰chownしない。
 - KasmVNCは `-select-de manual` と明示的なXFCE xstartupを使用。
 - rclone設定は `/workspace/.private/rclone/rclone.conf`（ディレクトリ700、ファイル600）に保存し、studioの標準設定ディレクトリからリンクする。
@@ -126,6 +150,6 @@ rclone config file
 rclone listremotes
 ```
 
-上記のremote名を使って `rclone lsd 'REMOTE:'` を実行する（フォルダ名はチャットや公開ログに貼らない）。次にSpirula Studioを従来と同じ方法で起動し、既知の処理でGPU動作を確認する。必要なら `vulkaninfo --summary` でGPUを確認する。最後に新Podを再起動して同じ確認を行う。
+上記のremote名を使って `rclone lsd 'REMOTE:'` を実行する（フォルダ名はチャットや公開ログに貼らない）。次にSpirula StudioとLichtFeld Studioを起動し、既知の処理でGPU動作を確認する。必要なら `vulkaninfo --summary` でGPUを確認する。最後に新Podを再起動して同じ確認を行う。
 
 公開イメージから独立したクリーンな新Podでも、SecretsなしならDrive設定が存在しないことを確認する。現在のPodを `docker commit` して公開しない。

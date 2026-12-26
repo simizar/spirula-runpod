@@ -1,3 +1,6 @@
+# Built by Dockerfile.lichtfeld; the workflow passes the exact image reference.
+ARG LICHTFELD_IMAGE
+FROM ${LICHTFELD_IMAGE} AS lichtfeld
 
 FROM runpod/pytorch:1.5.0-cu1281-torch280-ubuntu2404
 
@@ -20,12 +23,15 @@ RUN apt-get update && apt-get install -y \
 
 WORKDIR /opt
 
-RUN git clone https://github.com/harry7557558/spirula-studio.git \
+# To update Spirula Studio: change the tag and commit together.
+ARG SPIRULA_TAG=v2026.12.15
+ARG SPIRULA_COMMIT=3b01378e8a610346d39dd8b895a4cf7fc052a856
+RUN git clone --depth 1 --branch "$SPIRULA_TAG" \
+      https://github.com/harry7557558/spirula-studio.git \
     && cd spirula-studio \
-    && git checkout 6ad73ef \
-    && bash build_develop.bash -DSS_BACKEND=vulkan
-
-
+    && test "$(git rev-parse HEAD)" = "$SPIRULA_COMMIT" \
+    && bash build_develop.bash -DSS_BACKEND=vulkan \
+    && ln -s /opt/spirula-studio/build_vulkan/spirula /usr/local/bin/spirula
 
 # Install KasmVNC 1.5.0 for Ubuntu 24.04
 RUN python3 - <<'PY'
@@ -79,6 +85,13 @@ RUN apt-get update \
     && test -x /usr/lib/firefox/firefox-bin \
     && rm -rf /var/lib/apt/lists/*
 
+# LichtFeld Studio bundles its CUDA and vcpkg libraries; these come from Ubuntu.
+RUN apt-get update \
+    && apt-get install -y libgtk-3-0t64 libglu1-mesa libegl1 libdecor-0-0 \
+       libibus-1.0-5 libdbus-1-3 libsystemd0 libxkbcommon0 libxss1 zenity \
+    && rm -rf /var/lib/apt/lists/*
+COPY --from=lichtfeld /opt/lichtfeld /opt/lichtfeld
+
 # Create desktop user
 RUN useradd -m -s /bin/bash studio \
     && usermod -aG ssl-cert studio
@@ -90,8 +103,13 @@ EXPOSE 8444
 COPY start-desktop.sh /usr/local/bin/start-desktop.sh
 COPY init-rclone.py /usr/local/bin/init-rclone.py
 COPY download-gdrive.sh /usr/local/bin/download-gdrive.sh
+COPY lichtfeld.sh /usr/local/bin/lichtfeld
+COPY trust-desktop-icons.sh /usr/local/bin/trust-desktop-icons.sh
+COPY desktop/spirula-studio.desktop desktop/lichtfeld-studio.desktop /usr/share/applications/
+COPY desktop/trust-desktop-icons.desktop /etc/xdg/autostart/
 
-RUN chmod 0755 /usr/local/bin/start-desktop.sh /usr/local/bin/download-gdrive.sh
+RUN chmod 0755 /usr/local/bin/start-desktop.sh /usr/local/bin/download-gdrive.sh \
+      /usr/local/bin/lichtfeld /usr/local/bin/trust-desktop-icons.sh
 
 # Start KasmVNC automatically
 CMD ["/usr/local/bin/start-desktop.sh"]

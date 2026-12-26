@@ -1,4 +1,3 @@
-
 #!/usr/bin/env bash
 set -euo pipefail
 
@@ -21,6 +20,13 @@ unset RCLONE_CONF_B64
 # studioユーザーのホームを準備
 mkdir -p /home/studio/.vnc
 chown -R studio:studio /home/studio
+
+# アプリのアイコンをデスクトップに置く
+install -d -o studio -g studio /home/studio/Desktop
+install -o studio -g studio -m 0755 \
+  /usr/share/applications/spirula-studio.desktop \
+  /usr/share/applications/lichtfeld-studio.desktop \
+  /home/studio/Desktop/
 
 # XFCEの起動設定
 cat > /home/studio/.vnc/xstartup <<'EOF'
