@@ -138,6 +138,20 @@ jobs:
             if [[ -n "$missing" ]]; then echo "$missing" >&2; exit 1; fi
           '
 
+      - name: Start the desktop with the default command
+        env:
+          IMAGE: ghcr.io/${{ github.repository_owner }}/spirula-runpod@${{ steps.image.outputs.digest }}
+        run: |
+          docker run -d --name desktop -p 8444:8444 -e VNC_PASSWORD="$(openssl rand -hex 12)" "$IMAGE"
+          for _ in $(seq 30); do
+            code=$(curl -ks -o /dev/null -w '%{http_code}' https://localhost:8444/ || true)
+            # 401 is the login prompt.
+            if [[ "$code" == 401 || "$code" == 200 ]]; then echo "desktop answered: $code"; exit 0; fi
+            sleep 2
+          done
+          docker logs --tail 50 desktop
+          exit 1
+
       - name: Record immutable image reference
         env:
           IMAGE: ghcr.io/${{ github.repository_owner }}/spirula-runpod@${{ steps.image.outputs.digest }}

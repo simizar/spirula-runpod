@@ -4,22 +4,47 @@ set -euo pipefail
 # RunPodで設定するパスワードを確認
 : "${VNC_PASSWORD:?VNC_PASSWORD is required}"
 
-# Mounted volumes must be fixed at runtime, not only during image build.
+# Some volumes (e.g. network volumes) refuse chown even for root. What matters is
+# that studio can write, so check that instead of requiring ownership.
+# Existing contents are left untouched.
+studio_can_write() {
+  runuser -u studio -- bash -c 'f=$(mktemp "$1/.studio-write-check.XXXXXX") && rm -f "$f"' _ "$1" 2>/dev/null
+}
+allow_studio() {
+  if chown studio:studio "$1" 2>/dev/null; then
+    chmod u+rwx "$1"
+  fi
+  studio_can_write "$1" && return
+  chmod a+rwx "$1" 2>/dev/null || true
+  studio_can_write "$1" && return
+  # Keep going: a restart loop would leave no desktop to investigate from.
+  echo "WARNING: studio cannot write to $1" >&2
+  stat -c 'owner=%u:%g mode=%a' "$1" >&2
+  stat -f -c 'filesystem=%T' "$1" >&2
+}
+
 mkdir -p /workspace
-chown studio:studio /workspace
-chmod u+rwx /workspace
+allow_studio /workspace
 # Prepare only the managed input directory; leave other volume data untouched.
 if [[ -L /workspace/Spirula_Input ]]; then
   echo 'Spirula_Input must be a real directory, not a symlink.' >&2
   exit 1
 fi
-install -d -o studio -g studio -m 0755 /workspace/Spirula_Input
-python3 /usr/local/bin/init-rclone.py
+if mkdir -p /workspace/Spirula_Input; then
+  allow_studio /workspace/Spirula_Input
+fi
+
+# Run as studio so that the files it creates need no chown.
+install -d -o studio -g studio /home/studio/.config
+if ! runuser -u studio -- python3 /usr/local/bin/init-rclone.py; then
+  echo 'WARNING: continuing without Google Drive settings.' >&2
+fi
 unset RCLONE_CONF_B64
 
 # studioユーザーのホームを準備
 mkdir -p /home/studio/.vnc
-chown -R studio:studio /home/studio
+# -h: do not follow the ~/.config/rclone symlink onto the volume.
+chown -hR studio:studio /home/studio
 
 # アプリのアイコンをデスクトップに置く
 install -d -o studio -g studio /home/studio/Desktop

@@ -7,6 +7,13 @@ import pwd
 import tempfile
 
 
+def set_owner(path, uid, gid):
+    # Volumes that refuse chown are fine as long as ownership is already right.
+    status = os.stat(path)
+    if (status.st_uid, status.st_gid) != (uid, gid):
+        os.chown(path, uid, gid)
+
+
 def restore(home, workspace, uid, gid, encoded):
     # Fail closed on symlinks instead of following paths on an attached volume.
     directory = workspace / '.private'
@@ -16,7 +23,7 @@ def restore(home, workspace, uid, gid, encoded):
         if path.is_symlink():
             raise ValueError('unsafe configuration directory')
         path.mkdir(mode=0o700, exist_ok=True)
-        os.chown(path, uid, gid)
+        set_owner(path, uid, gid)
         if path != home_config:
             path.chmod(0o700)
     target = config_dir / 'rclone.conf'
@@ -37,13 +44,13 @@ def restore(home, workspace, uid, gid, encoded):
         try:
             with os.fdopen(fd, 'wb') as output:
                 output.write(data)
-                os.fchown(output.fileno(), uid, gid)
+                set_owner(output.fileno(), uid, gid)
             os.replace(temporary, target)
         finally:
             if os.path.exists(temporary):
                 os.unlink(temporary)
     if target.exists():
-        os.chown(target, uid, gid)
+        set_owner(target, uid, gid)
         target.chmod(0o600)
     if not link.is_symlink():
         link.symlink_to(config_dir, target_is_directory=True)

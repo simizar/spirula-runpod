@@ -84,7 +84,7 @@ Podを再起動し、再びDriveコピーとSpirulaを確認してから旧Pod�
 ## 変更内容
 
 - ビルド時: rcloneをUbuntuパッケージから導入。Vulkan、CUDA、KasmVNC 1.5.0、XFCEは維持。
-- 起動時（root必須）: マウント後の `/workspace` 自体だけをstudio所有・書込可能にする。既存データを再帰chownしない。
+- 起動時（root必須）: マウント後の `/workspace` 自体だけをstudioが書込可能にする。ネットワークボリュームなど所有者を変更できない場合は、必要なときだけ権限（mode）を変える。既存データを再帰chownしない。
 - KasmVNCは `-select-de manual` と明示的なXFCE xstartupを使用。
 - rclone設定は `/workspace/.private/rclone/rclone.conf`（ディレクトリ700、ファイル600）に保存し、studioの標準設定ディレクトリからリンクする。
 - 設定がなければ `RCLONE_CONF_B64` から復元。既存の設定は常に優先し、トークン更新を再起動で巻き戻さない。復元用環境変数はデスクトップ起動前に解除。
