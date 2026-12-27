@@ -15,12 +15,15 @@ permissions:
   packages: write
 
 jobs:
-  # Rebuilt only when Dockerfile.lichtfeld changes; otherwise the published image is reused.
-  lichtfeld:
+  # Each application is rebuilt only when its Dockerfile changes; otherwise the
+  # published image is reused.
+  component:
+    strategy:
+      fail-fast: false
+      matrix:
+        name: [spirula, lichtfeld]
     runs-on: ubuntu-24.04
     timeout-minutes: 355
-    outputs:
-      tag: ${{ steps.ref.outputs.tag }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -35,16 +38,15 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Look for an existing LichtFeld build
+      - name: Look for an existing build
         id: ref
         env:
+          NAME: ${{ matrix.name }}
           REPOSITORY: ghcr.io/${{ github.repository_owner }}/spirula-runpod
         run: |
-          version=$(sed -n 's/^ARG LICHTFELD_TAG=//p' Dockerfile.lichtfeld)
-          hash=$(sha256sum Dockerfile.lichtfeld | cut -c1-12)
-          tag="lichtfeld-${version}-${hash}"
-          echo "tag=$tag" >> "$GITHUB_OUTPUT"
-          if docker buildx imagetools inspect "$REPOSITORY:$tag" > /dev/null 2>&1; then
+          image="$REPOSITORY:$(./component-tag.sh "$NAME")"
+          echo "image=$image" >> "$GITHUB_OUTPUT"
+          if docker buildx imagetools inspect "$image" > /dev/null 2>&1; then
             echo "exists=true" >> "$GITHUB_OUTPUT"
           else
             echo "exists=false" >> "$GITHUB_OUTPUT"
@@ -56,27 +58,23 @@ jobs:
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
           df -h /
 
-      - name: Build and push LichtFeld Studio
+      - name: Build and push
         if: steps.ref.outputs.exists == 'false'
         uses: docker/build-push-action@v6
         with:
           context: .
-          file: Dockerfile.lichtfeld
+          file: Dockerfile.${{ matrix.name }}
           push: true
           platforms: linux/amd64
-          tags: ghcr.io/${{ github.repository_owner }}/spirula-runpod:${{ steps.ref.outputs.tag }}
+          tags: ${{ steps.ref.outputs.image }}
 
   build:
-    needs: lichtfeld
+    needs: component
     runs-on: ubuntu-24.04
+    timeout-minutes: 60
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-
-      - name: Free disk space
-        run: |
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
-          df -h /
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -88,9 +86,18 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Find the application images
+        id: components
+        env:
+          REPOSITORY: ghcr.io/${{ github.repository_owner }}/spirula-runpod
+        run: |
+          for name in spirula lichtfeld; do
+            echo "$name=$REPOSITORY:$(./component-tag.sh "$name")" >> "$GITHUB_OUTPUT"
+          done
+
       - name: Validate scripts
         run: |
-          for script in start-desktop.sh download-gdrive.sh lichtfeld.sh trust-desktop-icons.sh; do
+          for script in start-desktop.sh download-gdrive.sh lichtfeld.sh trust-desktop-icons.sh check-gpu.sh; do
             bash -n "$script"
             # The kernel only honours a shebang in the first two bytes.
             test "$(head -c 2 "$script")" = '#!'
@@ -105,7 +112,8 @@ jobs:
           push: true
           platforms: linux/amd64
           build-args: |
-            LICHTFELD_IMAGE=ghcr.io/${{ github.repository_owner }}/spirula-runpod:${{ needs.lichtfeld.outputs.tag }}
+            SPIRULA_IMAGE=${{ steps.components.outputs.spirula }}
+            LICHTFELD_IMAGE=${{ steps.components.outputs.lichtfeld }}
           tags: |
             ${{ github.ref == 'refs/heads/main' && format('ghcr.io/{0}/spirula-runpod:latest', github.repository_owner) || '' }}
             ghcr.io/${{ github.repository_owner }}/spirula-runpod:sha-${{ github.sha }}
@@ -123,15 +131,18 @@ jobs:
             runuser -u studio -- firefox --version
             command -v vncserver
             command -v vulkaninfo
+            command -v rclone
+            command -v ffmpeg
             runuser -u studio -- spirula train --help > /dev/null
-            cat /opt/lichtfeld/SOURCE.txt
+            cat /opt/spirula-studio/SOURCE.txt /opt/lichtfeld/SOURCE.txt
             test -x /usr/local/bin/lichtfeld
             for launcher in spirula-studio lichtfeld-studio; do
               icon=$(sed -n "s/^Icon=//p" "/usr/share/applications/$launcher.desktop")
               runuser -u studio -- test -r "$icon"
             done
             # Only the driver library, which the GPU host supplies, may be missing.
-            libraries=$(LD_LIBRARY_PATH=/opt/lichtfeld/lib ldd /opt/lichtfeld/bin/LichtFeld-Studio)
+            libraries=$(ldd /opt/spirula-studio/spirula
+              LD_LIBRARY_PATH=/opt/lichtfeld/lib ldd /opt/lichtfeld/bin/LichtFeld-Studio)
             missing=$(grep "not found" <<< "$libraries" | grep -v "libcuda.so" || true)
             if [[ -n "$missing" ]]; then echo "$missing" >&2; exit 1; fi
           '
@@ -169,6 +180,28 @@ jobs:
           docker kill desktop
           docker start desktop
           wait_for_desktop "restart"
+
+      - name: Report the image size
+        env:
+          IMAGE: ghcr.io/${{ github.repository_owner }}/spirula-runpod@${{ steps.image.outputs.digest }}
+        run: |
+          compressed=$(docker manifest inspect -v "$IMAGE" | jq '[.. | objects | select(has("layers")) | .layers[].size] | add')
+          unpacked=$(docker image inspect "$IMAGE" --format '{{.Size}}')
+          echo "Image size: $((compressed / 1000000)) MB to download, $((unpacked / 1000000)) MB unpacked" \
+            | tee -a "$GITHUB_STEP_SUMMARY"
+
+      # Without a GPU the applications cannot work; this only shows how far they get.
+      - name: Try to open the applications (informational)
+        continue-on-error: true
+        run: |
+          for app in spirula lichtfeld; do
+            echo "::group::$app"
+            docker exec -u studio -e DISPLAY=:1 -e HOME=/home/studio desktop timeout 25 "$app" 2>&1 | tail -40 &
+            sleep 18
+            docker exec -u studio -e DISPLAY=:1 -e HOME=/home/studio desktop xwininfo -root -tree | grep -iE 'spirula|lichtfeld|GPU' || true
+            wait
+            echo "::endgroup::"
+          done
 
       - name: Record immutable image reference
         env:

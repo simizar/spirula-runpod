@@ -56,8 +56,6 @@ install -o studio -g studio -m 0755 \
 # XFCEの起動設定
 cat > /home/studio/.vnc/xstartup <<'EOF'
 #!/bin/sh
-# Only Xvnc needs this; applications may use the NVIDIA EGL driver.
-unset __EGL_VENDOR_LIBRARY_FILENAMES
 exec dbus-launch --exit-with-session startxfce4
 EOF
 
@@ -76,7 +74,8 @@ printf '%s\n%s\n' "$VNC_PASSWORD" "$VNC_PASSWORD" |
 rm -f /tmp/.X1-lock /tmp/.X11-unix/X1
 
 # Xvnc sets up software OpenGL while starting, and on GPU hosts NVIDIA's EGL
-# library crashes inside it (libnvidia-egl-gbm). Let Xvnc see only Mesa's EGL.
+# library crashes inside it (libnvidia-egl-gbm). Show only Mesa's EGL to Xvnc and
+# the desktop. Vulkan and CUDA, which the two applications use, are unaffected.
 export __EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/50_mesa.json
 
 # 仮想デスクトップを起動

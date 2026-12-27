@@ -1,0 +1,32 @@
+# Spirula Studio, published as its own image so that changes to the desktop
+# image do not trigger this build again. Upstream releases the same single file.
+FROM ubuntu:24.04 AS build
+
+SHELL ["/bin/bash", "-o", "pipefail", "-ec"]
+ENV DEBIAN_FRONTEND=noninteractive
+
+RUN apt-get update; \
+    apt-get install -y --no-install-recommends \
+      ca-certificates git cmake ninja-build build-essential pkg-config python3 curl unzip \
+      libvulkan-dev libgl1-mesa-dev libx11-dev libxrandr-dev libxinerama-dev \
+      libxcursor-dev libxi-dev libwayland-dev libwayland-bin wayland-protocols \
+      libxkbcommon-dev; \
+    rm -rf /var/lib/apt/lists/*
+
+# To update: change the tag and commit together.
+ARG SPIRULA_TAG=v2026.12.15
+ARG SPIRULA_COMMIT=3b01378e8a610346d39dd8b895a4cf7fc052a856
+RUN git clone --depth 1 --branch "$SPIRULA_TAG" \
+      https://github.com/harry7557558/spirula-studio.git /src; \
+    test "$(git -C /src rev-parse HEAD)" = "$SPIRULA_COMMIT"
+
+WORKDIR /src
+RUN bash build_develop.bash -DSS_BACKEND=vulkan
+
+RUN install -D -m 0755 build_vulkan/spirula /opt/spirula-studio/spirula; \
+    cp -r --no-preserve=mode assets/icon_128.png LICENSE LICENSES /opt/spirula-studio/; \
+    printf 'https://github.com/harry7557558/spirula-studio\n%s %s\n' \
+      "$SPIRULA_TAG" "$SPIRULA_COMMIT" > /opt/spirula-studio/SOURCE.txt
+
+FROM scratch
+COPY --from=build /opt/spirula-studio /opt/spirula-studio

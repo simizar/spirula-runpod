@@ -1,116 +1,73 @@
-# Built by Dockerfile.lichtfeld; the workflow passes the exact image reference.
+# The two applications are built by Dockerfile.spirula and Dockerfile.lichtfeld;
+# the workflow passes the exact image references.
+ARG SPIRULA_IMAGE
 ARG LICHTFELD_IMAGE
+FROM ${SPIRULA_IMAGE} AS spirula
 FROM ${LICHTFELD_IMAGE} AS lichtfeld
 
-FROM runpod/pytorch:1.5.0-cu1281-torch280-ubuntu2404
+FROM ubuntu:24.04
 
+SHELL ["/bin/bash", "-o", "pipefail", "-ec"]
 ENV DEBIAN_FRONTEND=noninteractive
-ENV NVIDIA_DRIVER_CAPABILITIES=compute,utility,graphics,display
+# Without a UTF-8 locale, dialogs and file names in Japanese fail.
+ENV LANG=C.UTF-8
+# The GPU host supplies the driver; these select which parts of it are mounted.
+ENV NVIDIA_VISIBLE_DEVICES=all
+ENV NVIDIA_DRIVER_CAPABILITIES=compute,utility,graphics,display,video
 
-RUN apt-get update && apt-get install -y \
-    git cmake ninja-build build-essential \
-    pkg-config python3 rclone \
-    libvulkan-dev vulkan-tools \
-    libgl1-mesa-dev libx11-dev \
-    libxrandr-dev libxinerama-dev \
-    libxcursor-dev libxi-dev \
-    libwayland-dev libwayland-bin \
-    wayland-protocols libxkbcommon-dev \
-    xfce4 xfce4-terminal dbus-x11 \
-    xauth x11-xserver-utils \
-    ffmpeg curl wget ca-certificates \
-    && rm -rf /var/lib/apt/lists/*
-
-WORKDIR /opt
-
-# To update Spirula Studio: change the tag and commit together.
-ARG SPIRULA_TAG=v2026.12.15
-ARG SPIRULA_COMMIT=3b01378e8a610346d39dd8b895a4cf7fc052a856
-RUN git clone --depth 1 --branch "$SPIRULA_TAG" \
-      https://github.com/harry7557558/spirula-studio.git \
-    && cd spirula-studio \
-    && test "$(git rev-parse HEAD)" = "$SPIRULA_COMMIT" \
-    && bash build_develop.bash -DSS_BACKEND=vulkan \
-    && ln -s /opt/spirula-studio/build_vulkan/spirula /usr/local/bin/spirula
-
-# Install KasmVNC 1.5.0 for Ubuntu 24.04
-RUN python3 - <<'PY'
-import json
-import urllib.request
-
-url = "https://api.github.com/repos/kasmtech/KasmVNC/releases/tags/v1.5.0"
-req = urllib.request.Request(
-    url, headers={"User-Agent": "spirula-runpod-build"}
-)
-
-with urllib.request.urlopen(req) as response:
-    release = json.load(response)
-
-matches = [
-    asset for asset in release["assets"]
-    if "noble" in asset["name"].lower()
-    and "amd64" in asset["name"].lower()
-    and asset["name"].endswith(".deb")
-]
-
-if len(matches) != 1:
-    raise RuntimeError(
-        f"Expected one Noble amd64 package, found: {matches}"
-    )
-
-download_url = matches[0]["browser_download_url"]
-print("Downloading:", matches[0]["name"])
-urllib.request.urlretrieve(download_url, "/tmp/kasmvnc.deb")
-PY
-
-RUN apt-get update && \
-    apt-get install -y /tmp/kasmvnc.deb && \
-    rm -f /tmp/kasmvnc.deb && \
+# mesa-vulkan-drivers is left out on purpose: without a usable GPU the
+# applications should say so instead of silently running on the CPU.
+RUN apt-get update; \
+    apt-get install -y --no-install-recommends \
+      ca-certificates curl wget tini procps less nano unzip zip python3 rclone ffmpeg \
+      xfce4 xfce4-terminal mousepad ristretto thunar-archive-plugin xarchiver \
+      gvfs libglib2.0-bin dbus-x11 xauth x11-xserver-utils x11-utils xdg-utils zenity \
+      adwaita-icon-theme fonts-dejavu-core fonts-noto-cjk \
+      vulkan-tools libvulkan1 \
+      libgl1 libglx-mesa0 libgl1-mesa-dri libegl1 libegl-mesa0 libgles2 libglu1-mesa \
+      libx11-6 libxext6 libxrandr2 libxinerama1 libxcursor1 libxi6 libxfixes3 libxss1 \
+      libxkbcommon0 libwayland-client0 libwayland-cursor0 libwayland-egl1 libdecor-0-0 \
+      libgtk-3-0t64 libibus-1.0-5 libdbus-1-3 libsystemd0 libgomp1; \
     rm -rf /var/lib/apt/lists/*
 
+ARG KASMVNC_SHA256=f599fe02e2175b9817b6165f74a5d2bebdc73118dde9181ba3410963bed7ae1e
+RUN curl -fsSL -o /tmp/kasmvnc.deb \
+      https://github.com/kasmtech/KasmVNC/releases/download/v1.5.0/kasmvncserver_noble_1.5.0_amd64.deb; \
+    echo "$KASMVNC_SHA256  /tmp/kasmvnc.deb" | sha256sum -c -; \
+    apt-get update; \
+    apt-get install -y --no-install-recommends /tmp/kasmvnc.deb; \
+    rm -rf /tmp/kasmvnc.deb /var/lib/apt/lists/*
 
 # Mozilla's native DEB avoids Ubuntu's snap transition package.
-# Keep this after the expensive, unchanged Spirula/KasmVNC layers.
-RUN apt-get update \
-    && apt-get install -y gnupg fonts-noto-cjk \
-    && install -d -m 0755 /etc/apt/keyrings \
-    && curl -fsSL https://packages.mozilla.org/apt/repo-signing-key.gpg \
-       -o /etc/apt/keyrings/packages.mozilla.org.asc \
-    && test "$(gpg --show-keys --with-colons /etc/apt/keyrings/packages.mozilla.org.asc | awk -F: '$1 == "fpr" {print $10; exit}')" = "35BAA0B33E9EB396F59CA838C0BA5CE6DC6315A3" \
-    && printf '%s\n' 'deb [signed-by=/etc/apt/keyrings/packages.mozilla.org.asc] https://packages.mozilla.org/apt mozilla main' > /etc/apt/sources.list.d/mozilla.list \
-    && printf '%s\n' 'Package: *' 'Pin: origin packages.mozilla.org' 'Pin-Priority: 1000' '' 'Package: firefox' 'Pin: release o=Ubuntu' 'Pin-Priority: -1' > /etc/apt/preferences.d/mozilla \
-    && apt-get update \
-    && apt-get install -y firefox firefox-l10n-ja \
-    && firefox --version \
-    && test -x /usr/lib/firefox/firefox-bin \
-    && rm -rf /var/lib/apt/lists/*
+RUN apt-get update; \
+    apt-get install -y --no-install-recommends gnupg; \
+    install -d -m 0755 /etc/apt/keyrings; \
+    curl -fsSL https://packages.mozilla.org/apt/repo-signing-key.gpg \
+      -o /etc/apt/keyrings/packages.mozilla.org.asc; \
+    test "$(gpg --show-keys --with-colons /etc/apt/keyrings/packages.mozilla.org.asc | awk -F: '$1 == "fpr" && !seen++ {print $10}')" = "35BAA0B33E9EB396F59CA838C0BA5CE6DC6315A3"; \
+    printf '%s\n' 'deb [signed-by=/etc/apt/keyrings/packages.mozilla.org.asc] https://packages.mozilla.org/apt mozilla main' > /etc/apt/sources.list.d/mozilla.list; \
+    printf '%s\n' 'Package: *' 'Pin: origin packages.mozilla.org' 'Pin-Priority: 1000' '' 'Package: firefox' 'Pin: release o=Ubuntu' 'Pin-Priority: -1' > /etc/apt/preferences.d/mozilla; \
+    apt-get update; \
+    apt-get install -y --no-install-recommends firefox firefox-l10n-ja; \
+    test -x /usr/lib/firefox/firefox-bin; \
+    rm -rf /var/lib/apt/lists/* /root/.gnupg
 
-# LichtFeld Studio bundles its CUDA and vcpkg libraries; these come from Ubuntu.
-RUN apt-get update \
-    && apt-get install -y libgtk-3-0t64 libglu1-mesa libegl1 libdecor-0-0 \
-       libibus-1.0-5 libdbus-1-3 libsystemd0 libxkbcommon0 libxss1 zenity \
-    && rm -rf /var/lib/apt/lists/*
+COPY --from=spirula /opt/spirula-studio /opt/spirula-studio
 COPY --from=lichtfeld /opt/lichtfeld /opt/lichtfeld
 
-# Create desktop user
-RUN useradd -m -s /bin/bash studio \
-    && usermod -aG ssl-cert studio
+RUN useradd -m -s /bin/bash studio; \
+    usermod -aG ssl-cert studio; \
+    ln -s /opt/spirula-studio/spirula /usr/local/bin/spirula
 
+COPY --chmod=0755 start-desktop.sh init-rclone.py download-gdrive.sh \
+  trust-desktop-icons.sh check-gpu.sh /usr/local/bin/
+COPY --chmod=0755 lichtfeld.sh /usr/local/bin/lichtfeld
+COPY --chmod=0644 desktop/spirula-studio.desktop desktop/lichtfeld-studio.desktop /usr/share/applications/
+COPY --chmod=0644 desktop/trust-desktop-icons.desktop desktop/check-gpu.desktop /etc/xdg/autostart/
+
+WORKDIR /workspace
 EXPOSE 8444
 
-
-# Copy desktop startup script
-COPY start-desktop.sh /usr/local/bin/start-desktop.sh
-COPY init-rclone.py /usr/local/bin/init-rclone.py
-COPY download-gdrive.sh /usr/local/bin/download-gdrive.sh
-COPY lichtfeld.sh /usr/local/bin/lichtfeld
-COPY trust-desktop-icons.sh /usr/local/bin/trust-desktop-icons.sh
-COPY desktop/spirula-studio.desktop desktop/lichtfeld-studio.desktop /usr/share/applications/
-COPY desktop/trust-desktop-icons.desktop /etc/xdg/autostart/
-
-RUN chmod 0755 /usr/local/bin/start-desktop.sh /usr/local/bin/download-gdrive.sh \
-      /usr/local/bin/lichtfeld /usr/local/bin/trust-desktop-icons.sh
-
-# Start KasmVNC automatically
+# tini reaps the processes that desktop applications leave behind.
+ENTRYPOINT ["/usr/bin/tini", "--"]
 CMD ["/usr/local/bin/start-desktop.sh"]
-

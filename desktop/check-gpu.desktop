@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Check GPU
+Exec=/usr/local/bin/check-gpu.sh
+NoDisplay=true
+OnlyShowIn=XFCE;

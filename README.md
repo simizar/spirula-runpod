@@ -5,16 +5,18 @@
 | Spirula Studio | v2026.12.15（Vulkan版） | デスクトップのアイコン、または端末で `spirula` |
 | LichtFeld Studio | v0.5.5（CUDA版） | デスクトップのアイコン、または端末で `lichtfeld` |
 
+- GPUは**分割されていないもの**を選ぶ。両アプリはVulkanを使うが、分割GPU（MIG）は名前に `+gfx` が付くものしか対応しない。使えないGPUでは、デスクトップを開いたときに警告が出る。
 - LichtFeld Studioの要件はNVIDIAドライバー570以上、Turing世代（compute capability 7.5）以上のGPU。Pod作成時の絞り込みではCUDA 12.8以上を選ぶ。
 - LichtFeld Studioは起動先のGPUに合わせた変換を初回起動時に行うため、最初だけ時間がかかる。
-- LichtFeld StudioはGPLv3。ビルド元のタグとコミットは `/opt/lichtfeld/SOURCE.txt`、ライセンスは `/opt/lichtfeld/LICENSE` にある。
+- 両アプリはGPLv3等で配布されている。ビルド元とライセンスは `/opt/spirula-studio/` と `/opt/lichtfeld/` の `SOURCE.txt`、`LICENSE` にある。
+- 土台は素のUbuntu 24.04。PyTorch、Jupyter、CUDA開発ツール、SSHサーバーは入っていない。
 
 ## バージョンを更新する
 
-- Spirula Studio: `Dockerfile` の `SPIRULA_TAG` と `SPIRULA_COMMIT` を両方変更する。
+- Spirula Studio: `Dockerfile.spirula` の `SPIRULA_TAG` と `SPIRULA_COMMIT` を両方変更する。
 - LichtFeld Studio: `Dockerfile.lichtfeld` の `LICHTFELD_TAG`、`LICHTFELD_COMMIT`、`VCPKG_COMMIT` を変更する。
 
-LichtFeld Studioは別イメージ（タグ `lichtfeld-バージョン-ハッシュ`）としてビルドし、`Dockerfile.lichtfeld` を変更しない限り再利用する。
+両アプリは別々のイメージ（タグ `名前-バージョン-ハッシュ`）としてビルドし、それぞれのDockerfileを変更しない限り再利用する。
 
 ## ブランチで試す
 
@@ -27,7 +29,7 @@ Actions → Build Spirula RunPod → Run workflow で対象ブランチを選ぶ
 - GUIブラウザ: Mozilla公式APTのFirefox DEB版（日本語パック・日本語フォント）。snap不要。XFCEのアプリ一覧からFirefoxを開くか、studio端末で `firefox` を実行。
 - Driveコピー: イメージに `/usr/local/bin/download-gdrive.sh` を配置。起動時の自動ダウンロードは行わない。
 - 起動時に `/workspace` と `/workspace/Spirula_Input` をstudioが書き込めるよう準備。既存フォルダ内部のファイル所有者は再帰変更しない。以前rootが作った既存ファイルは個別の権限修正が必要な場合がある。
-- CUDAベースイメージ、NVIDIA環境変数、SpirulaのVulkanビルド、KasmVNC 1.5.0、XFCE起動方法は維持。
+- NVIDIA環境変数、SpirulaのVulkanビルド、KasmVNC 1.5.0、XFCE起動方法は維持。
 
 ## 1. ビルドする
 
@@ -83,7 +85,7 @@ Podを再起動し、再びDriveコピーとSpirulaを確認してから旧Pod�
 
 ## 変更内容
 
-- ビルド時: rcloneをUbuntuパッケージから導入。Vulkan、CUDA、KasmVNC 1.5.0、XFCEは維持。
+- ビルド時: rcloneをUbuntuパッケージから導入。Vulkan、KasmVNC 1.5.0、XFCEは維持。
 - 起動時（root必須）: マウント後の `/workspace` 自体だけをstudioが書込可能にする。ネットワークボリュームなど所有者を変更できない場合は、必要なときだけ権限（mode）を変える。既存データを再帰chownしない。
 - KasmVNCは `-select-de manual` と明示的なXFCE xstartupを使用。
 - rclone設定は `/workspace/.private/rclone/rclone.conf`（ディレクトリ700、ファイル600）に保存し、studioの標準設定ディレクトリからリンクする。
