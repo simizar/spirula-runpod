@@ -56,7 +56,6 @@ def restore(home, workspace, uid, gid, encoded):
         try:
             with os.fdopen(fd, 'wb') as output:
                 output.write(data)
-                set_owner(output.fileno(), uid, gid)
             os.replace(temporary, target)
         finally:
             if os.path.exists(temporary):
