@@ -61,7 +61,8 @@ EOF
 
 touch /home/studio/.vnc/.de-was-selected
 chmod +x /home/studio/.vnc/xstartup
-chown studio:studio /home/studio/.vnc/xstartup
+# KasmVNC touches .de-was-selected as studio, so root must not own it.
+chown studio:studio /home/studio/.vnc/xstartup /home/studio/.vnc/.de-was-selected
 
 # KasmVNCのログインユーザーを登録
 printf '%s\n%s\n' "$VNC_PASSWORD" "$VNC_PASSWORD" |
