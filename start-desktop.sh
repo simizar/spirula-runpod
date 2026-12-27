@@ -69,6 +69,10 @@ printf '%s\n%s\n' "$VNC_PASSWORD" "$VNC_PASSWORD" |
   runuser -u studio -- \
   kasmvncpasswd -u studio -wo
 
+# A hard stop leaves these behind, and vncserver then refuses to start again.
+# Nothing else runs yet when the container starts, so no live server is using them.
+rm -f /tmp/.X1-lock /tmp/.X11-unix/X1
+
 # 仮想デスクトップを起動
 exec runuser -u studio -- \
   vncserver :1 -fg -select-de manual
