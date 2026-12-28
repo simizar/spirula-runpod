@@ -21,7 +21,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        name: [spirula, lichtfeld]
+        name: [spirula, lichtfeld, openmesh]
     runs-on: ubuntu-24.04
     timeout-minutes: 355
     steps:
@@ -91,7 +91,7 @@ jobs:
         env:
           REPOSITORY: ghcr.io/${{ github.repository_owner }}/spirula-runpod
         run: |
-          for name in spirula lichtfeld; do
+          for name in spirula lichtfeld openmesh; do
             echo "$name=$REPOSITORY:$(./component-tag.sh "$name")" >> "$GITHUB_OUTPUT"
           done
 
@@ -114,6 +114,7 @@ jobs:
           build-args: |
             SPIRULA_IMAGE=${{ steps.components.outputs.spirula }}
             LICHTFELD_IMAGE=${{ steps.components.outputs.lichtfeld }}
+            OPENMESH_IMAGE=${{ steps.components.outputs.openmesh }}
           tags: |
             ${{ github.ref == 'refs/heads/main' && format('ghcr.io/{0}/spirula-runpod:latest', github.repository_owner) || '' }}
             ghcr.io/${{ github.repository_owner }}/spirula-runpod:sha-${{ github.sha }}
@@ -141,10 +142,31 @@ jobs:
               runuser -u studio -- test -r "$icon"
             done
             # Only the driver library, which the GPU host supplies, may be missing.
-            libraries=$(ldd /opt/spirula-studio/spirula
-              LD_LIBRARY_PATH=/opt/lichtfeld/lib ldd /opt/lichtfeld/bin/LichtFeld-Studio)
-            missing=$(grep "not found" <<< "$libraries" | grep -v "libcuda.so" || true)
+            # Include every library: plugins are loaded later and fail silently.
+            export LD_LIBRARY_PATH=/opt/lichtfeld/lib
+            missing=$(find /opt/spirula-studio /opt/lichtfeld -type f \
+                \( -name "*.so*" -o -perm /111 \) -print0 |
+              while IFS= read -r -d "" file; do
+                ldd "$file" 2>/dev/null | grep "not found" | grep -v "libcuda.so" | sed "s|^|$file:|" || true
+              done)
             if [[ -n "$missing" ]]; then echo "$missing" >&2; exit 1; fi
+          '
+
+      # LichtFeld's menus are Python. Loading the module needs the driver library, which
+      # the test container gets from Ubuntu; no GPU is required for the import itself.
+      - name: Load LichtFeld's Python module
+        env:
+          IMAGE: ghcr.io/${{ github.repository_owner }}/spirula-runpod@${{ steps.image.outputs.digest }}
+        run: |
+          docker run --rm --entrypoint /bin/bash "$IMAGE" -ec '
+            apt-get update -qq
+            apt-get install -y -qq --no-install-recommends libnvidia-compute-570-server > /dev/null
+            cd /opt/lichtfeld/bin
+            ls -d python* lichtfeld* ../lib/python* 2>/dev/null || true
+            export LD_LIBRARY_PATH=/opt/lichtfeld/lib
+            python=$(ls ./python3 ./python3.12 2>/dev/null | head -1)
+            python=${python:-python3}
+            "$python" -c "import sys; sys.path.insert(0, \".\"); import lichtfeld; print(\"loaded\", lichtfeld.__file__)"
           '
 
       - name: Start the desktop with the default command
