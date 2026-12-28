@@ -97,7 +97,7 @@ jobs:
 
       - name: Validate scripts
         run: |
-          for script in start-desktop.sh download-gdrive.sh upload-gdrive.sh lichtfeld.sh trust-desktop-icons.sh check-gpu.sh; do
+          for script in start-desktop.sh download-gdrive.sh upload-gdrive.sh spirula.sh lichtfeld.sh trust-desktop-icons.sh check-gpu.sh; do
             bash -n "$script"
             # The kernel only honours a shebang in the first two bytes.
             test "$(head -c 2 "$script")" = '#!'
@@ -189,6 +189,28 @@ jobs:
           unpacked=$(docker image inspect "$IMAGE" --format '{{.Size}}')
           echo "Image size: $((compressed / 1000000)) MB to download, $((unpacked / 1000000)) MB unpacked" \
             | tee -a "$GITHUB_STEP_SUMMARY"
+
+      # Runners have no GPU: Mesa stands in for NVIDIA's driver, which still shows that
+      # Spirula opens its window through VirtualGL and falls back when it cannot.
+      - name: Open Spirula through VirtualGL
+        run: |
+          open_spirula() {
+            docker exec -u studio -e DISPLAY=:1 -e HOME=/home/studio "${@:2}" desktop \
+              timeout 40 spirula > "$RUNNER_TEMP/spirula.log" 2>&1 &
+            for _ in $(seq 35); do
+              if docker exec -u studio -e DISPLAY=:1 -e HOME=/home/studio desktop \
+                xwininfo -root -tree | grep 'Spirula Studio'; then found=yes; break; fi
+              sleep 1
+            done
+            wait || true
+            cat "$RUNNER_TEMP/spirula.log"
+            [[ "${found:-}" == yes ]] && grep -F "$1" "$RUNNER_TEMP/spirula.log"
+          }
+          (open_spirula 'Drawing the window with: llvmpipe' \
+            -e SPIRULA_EGL_VENDOR=/usr/share/glvnd/egl_vendor.d/50_mesa.json \
+            -e 'SPIRULA_GL_RENDERER=llvmpipe*')
+          # The crashing stand-in driver from the previous step.
+          (open_spirula 'Drawing the window in software')
 
       # Without a GPU the applications cannot work; this only shows how far they get.
       - name: Try to open the applications (informational)

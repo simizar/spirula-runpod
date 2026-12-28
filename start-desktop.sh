@@ -79,7 +79,8 @@ rm -f /tmp/.X1-lock /tmp/.X11-unix/X1
 
 # Xvnc sets up software OpenGL while starting, and on GPU hosts NVIDIA's EGL
 # library crashes inside it (libnvidia-egl-gbm). Show only Mesa's EGL to Xvnc and
-# the desktop. Vulkan and CUDA, which the two applications use, are unaffected.
+# the desktop. Vulkan and CUDA are unaffected, and spirula.sh turns NVIDIA's EGL
+# back on for Spirula's window.
 export __EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/50_mesa.json
 
 # 仮想デスクトップを起動

@@ -38,6 +38,15 @@ RUN curl -fsSL -o /tmp/kasmvnc.deb \
     apt-get install -y --no-install-recommends /tmp/kasmvnc.deb; \
     rm -rf /tmp/kasmvnc.deb /var/lib/apt/lists/*
 
+# Lets Spirula draw its window on the GPU; see spirula.sh.
+ARG VIRTUALGL_SHA256=df3f7788ce41b182a47c0d298e5cd6d2d63579522cb41825970b7726e825485e
+RUN curl -fsSL -o /tmp/virtualgl.deb \
+      https://github.com/VirtualGL/virtualgl/releases/download/3.1.5/virtualgl_3.1.5_amd64.deb; \
+    echo "$VIRTUALGL_SHA256  /tmp/virtualgl.deb" | sha256sum -c -; \
+    apt-get update; \
+    apt-get install -y --no-install-recommends /tmp/virtualgl.deb; \
+    rm -rf /tmp/virtualgl.deb /var/lib/apt/lists/*
+
 # Mozilla's native DEB avoids Ubuntu's snap transition package.
 RUN apt-get update; \
     apt-get install -y --no-install-recommends gnupg; \
@@ -56,11 +65,11 @@ COPY --from=spirula /opt/spirula-studio /opt/spirula-studio
 COPY --from=lichtfeld /opt/lichtfeld /opt/lichtfeld
 
 RUN useradd -m -s /bin/bash studio; \
-    usermod -aG ssl-cert studio; \
-    ln -s /opt/spirula-studio/spirula /usr/local/bin/spirula
+    usermod -aG ssl-cert studio
 
 COPY --chmod=0755 start-desktop.sh init-rclone.py download-gdrive.sh upload-gdrive.sh \
   trust-desktop-icons.sh check-gpu.sh /usr/local/bin/
+COPY --chmod=0755 spirula.sh /usr/local/bin/spirula
 COPY --chmod=0755 lichtfeld.sh /usr/local/bin/lichtfeld
 COPY --chmod=0644 desktop/spirula-studio.desktop desktop/lichtfeld-studio.desktop \
   desktop/gdrive-download.desktop desktop/gdrive-upload.desktop /usr/share/applications/

@@ -6,6 +6,7 @@
 | LichtFeld Studio | v0.5.5（CUDA版） | デスクトップのアイコン、または端末で `lichtfeld` |
 
 - GPUは**分割されていないもの**を選ぶ。両アプリはVulkanを使うが、分割GPU（MIG）は名前に `+gfx` が付くものしか対応しない。使えないGPUでは、デスクトップを開いたときに警告が出る。
+- Spirulaの画面は、VirtualGLを通してNVIDIAのGPUで描画する。使えないときは自動でCPU描画に戻る（動くが重い）。端末で `spirula` を実行すると、最初の行にどちらで描画しているかが出る。学習は `spirula train` で画面なしでも実行できる。
 - LichtFeld Studioの要件はNVIDIAドライバー570以上、Turing世代（compute capability 7.5）以上のGPU。Pod作成時の絞り込みではCUDA 12.8以上を選ぶ。
 - LichtFeld Studioは起動先のGPUに合わせた変換を初回起動時に行うため、最初だけ時間がかかる。
 - 両アプリはGPLv3等で配布されている。ビルド元とライセンスは `/opt/spirula-studio/` と `/opt/lichtfeld/` の `SOURCE.txt`、`LICENSE` にある。
