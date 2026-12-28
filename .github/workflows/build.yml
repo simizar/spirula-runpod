@@ -2,7 +2,7 @@ name: Build Spirula RunPod
 on:
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
   packages: read
 jobs:
   diagnose:
@@ -18,7 +18,7 @@ jobs:
       - run: |
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
           docker run --rm -v "$PWD:/w" nvidia/cuda:12.8.0-devel-ubuntu24.04 bash /w/diag.sh
-      - uses: actions/upload-artifact@v4
-        with:
-          name: popsift
-          path: out/
+      - run: |
+          sudo chown -R "$USER" out
+          git config user.name github-actions; git config user.email github-actions@users.noreply.github.com
+          git add -f out; git commit -qm "Test programs"; git push -q
