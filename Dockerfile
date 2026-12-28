@@ -1,12 +1,12 @@
 # The applications are built by Dockerfile.spirula, Dockerfile.lichtfeld and
-# Dockerfile.openmesh (libraries missing from LichtFeld's install);
+# Dockerfile.lfsextra (files missing from LichtFeld's install);
 # the workflow passes the exact image references.
 ARG SPIRULA_IMAGE
 ARG LICHTFELD_IMAGE
-ARG OPENMESH_IMAGE
+ARG LFSEXTRA_IMAGE
 FROM ${SPIRULA_IMAGE} AS spirula
 FROM ${LICHTFELD_IMAGE} AS lichtfeld
-FROM ${OPENMESH_IMAGE} AS openmesh
+FROM ${LFSEXTRA_IMAGE} AS lfsextra
 
 FROM ubuntu:24.04
 
@@ -66,7 +66,7 @@ RUN apt-get update; \
 
 COPY --from=spirula /opt/spirula-studio /opt/spirula-studio
 COPY --from=lichtfeld /opt/lichtfeld /opt/lichtfeld
-COPY --from=openmesh /opt/lichtfeld /opt/lichtfeld
+COPY --from=lfsextra /opt/lichtfeld /opt/lichtfeld
 
 RUN useradd -m -s /bin/bash studio; \
     usermod -aG ssl-cert studio

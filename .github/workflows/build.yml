@@ -21,7 +21,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        name: [spirula, lichtfeld, openmesh]
+        name: [spirula, lichtfeld, lfsextra]
     runs-on: ubuntu-24.04
     timeout-minutes: 355
     steps:
@@ -91,7 +91,7 @@ jobs:
         env:
           REPOSITORY: ghcr.io/${{ github.repository_owner }}/spirula-runpod
         run: |
-          for name in spirula lichtfeld openmesh; do
+          for name in spirula lichtfeld lfsextra; do
             echo "$name=$REPOSITORY:$(./component-tag.sh "$name")" >> "$GITHUB_OUTPUT"
           done
 
@@ -114,7 +114,7 @@ jobs:
           build-args: |
             SPIRULA_IMAGE=${{ steps.components.outputs.spirula }}
             LICHTFELD_IMAGE=${{ steps.components.outputs.lichtfeld }}
-            OPENMESH_IMAGE=${{ steps.components.outputs.openmesh }}
+            LFSEXTRA_IMAGE=${{ steps.components.outputs.lfsextra }}
           tags: |
             ${{ github.ref == 'refs/heads/main' && format('ghcr.io/{0}/spirula-runpod:latest', github.repository_owner) || '' }}
             ghcr.io/${{ github.repository_owner }}/spirula-runpod:sha-${{ github.sha }}
@@ -160,14 +160,18 @@ jobs:
         run: |
           docker run --rm --entrypoint /bin/bash "$IMAGE" -ec '
             apt-get update -qq
-            apt-get install -y -qq --no-install-recommends libnvidia-compute-570-server > /dev/null
+            apt-get install -y -qq --no-install-recommends libnvidia-compute-570-server binutils > /dev/null
             cd /opt/lichtfeld/bin
             ls -d /opt/lichtfeld/lib/python* 2>/dev/null || true
             export LD_LIBRARY_PATH=/opt/lichtfeld/lib
             # bin/python3 is the interpreter embedded in the application. The system one
             # has other modules built in and would hide missing ones.
-            [ -d /opt/lichtfeld/lib/python3.12 ] && home=/opt/lichtfeld || home=/usr
-            PYTHONHOME=$home ./python3 - <<"PYTHON"
+            # The compiled modules take the Python functions from the application itself.
+            exported=$(nm -D --defined-only LichtFeld-Studio /opt/lichtfeld/lib/liblfs_python_runtime.so |
+              grep -cE " (PyFloat_FromDouble|PyModuleDef_Init)$" || true)
+            echo "Python functions exported by the application: $exported"
+            [ "$exported" -ge 2 ]
+            PYTHONHOME=/opt/lichtfeld ./python3 - <<"PYTHON"
           import importlib, pathlib, sys, traceback
           sys.path.insert(0, ".")
           print(sys.version, sys.path, len(sys.builtin_module_names), "built in")

@@ -1,0 +1,67 @@
+# Files that LichtFeld Studio's portable install misses and its menus and panels need:
+# - the two OpenMesh libraries of its Python module: only the libraries of the main
+#   program are collected;
+# - the standard library of its embedded Python: src/python/CMakeLists.txt uses
+#   CMAKE_INSTALL_LIBDIR before it is defined and installs to /python3.12.
+# They are built here from LichtFeld's own sources and versions instead of repeating
+# the hours-long LichtFeld build. Keep the versions equal to Dockerfile.lichtfeld, and
+# drop this file once upstream installs everything.
+FROM ubuntu:24.04 AS build
+
+SHELL ["/bin/bash", "-o", "pipefail", "-ec"]
+ENV DEBIAN_FRONTEND=noninteractive
+
+ARG LFSEXTRA_TAG=v0.5.5
+ARG LICHTFELD_COMMIT=b496983141dc5beb77ebf3143259c94273f949df
+ARG VCPKG_COMMIT=31e9017572e2c8837dd2edecc1ff6c673f484e81
+
+RUN apt-get update; \
+    apt-get install -y --no-install-recommends ca-certificates curl git unzip zip tar xz-utils \
+      cmake ninja-build pkg-config python3 python3-venv make gcc-14 g++-14 \
+      autoconf autoconf-archive automake libtool; \
+    update-alternatives --install /usr/bin/gcc gcc /usr/bin/gcc-14 100 \
+      --slave /usr/bin/g++ g++ /usr/bin/g++-14; \
+    git clone --depth 1 --branch "$LFSEXTRA_TAG" \
+      https://github.com/MrNeRF/LichtFeld-Studio.git /src; \
+    test "$(git -C /src rev-parse HEAD)" = "$LICHTFELD_COMMIT"
+
+ENV CC=gcc-14 CXX=g++-14 VCPKG_ROOT=/opt/vcpkg VCPKG_BINARY_SOURCES=clear
+
+# As in LichtFeld: C++23, and OpenMesh as a subdirectory (alone it does not configure).
+RUN mkdir /wrapper; \
+    printf '%s\n' 'cmake_minimum_required(VERSION 3.28)' 'project(openmesh C CXX)' \
+      'set(CMAKE_CXX_STANDARD 23)' 'add_subdirectory(/src/external/OpenMesh OpenMesh EXCLUDE_FROM_ALL)' \
+      > /wrapper/CMakeLists.txt; \
+    cmake -S /wrapper -B /build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF; \
+    cmake --build /build --target OpenMeshCore OpenMeshTools; \
+    install -D -t /out/opt/lichtfeld/lib \
+      "$(find /build -type f -name 'libOpenMeshCore.so.*')" \
+      "$(find /build -type f -name 'libOpenMeshTools.so.*')"
+
+RUN git clone https://github.com/microsoft/vcpkg.git "$VCPKG_ROOT"; \
+    git -C "$VCPKG_ROOT" checkout --detach "$VCPKG_COMMIT"; \
+    "$VCPKG_ROOT/bootstrap-vcpkg.sh" -disableMetrics; \
+    printf '%s\n' 'set(VCPKG_BUILD_TYPE release)' >> "$VCPKG_ROOT/triplets/x64-linux.cmake"
+
+# LichtFeld's manifest reduced to Python: same baseline, overrides and overlay ports.
+RUN mkdir /python; \
+    python3 -c 'import json; m = json.load(open("/src/vcpkg.json")); m.pop("features"); m["dependencies"] = [d for d in m["dependencies"] if isinstance(d, dict) and d["name"] == "python3"]; assert m["dependencies"]; json.dump(m, open("/python/vcpkg.json", "w"))'; \
+    "$VCPKG_ROOT/vcpkg" install --triplet x64-linux --x-manifest-root=/python \
+      --x-install-root=/python/installed --overlay-ports=/src/.github/overlays --clean-after-build
+
+# The same directories are left out as in LichtFeld's install, except unittest, which
+# plugins such as PyTorch import.
+RUN library=/python/installed/x64-linux/lib/python3.12; \
+    ls "$library"/lib-dynload/math.*.so; \
+    cd "$library"; \
+    rm -rf config-3.12-* test idlelib tkinter turtledemo lib2to3 ensurepip site-packages; \
+    find . -name __pycache__ -prune -exec rm -rf {} +; \
+    mkdir -p /out/opt/lichtfeld/lib; \
+    cp -a "$library" /out/opt/lichtfeld/lib/python3.12; \
+    PYTHONHOME=/python/installed/x64-linux \
+      /python/installed/x64-linux/tools/python3/python3.12 -m compileall -q --invalidation-mode unchecked-hash \
+      -s /out -p / /out/opt/lichtfeld/lib/python3.12; \
+    du -sh /out/opt/lichtfeld/lib/*
+
+FROM scratch
+COPY --from=build /out/ /

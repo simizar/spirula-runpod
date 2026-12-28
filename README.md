@@ -15,7 +15,7 @@
 ## バージョンを更新する
 
 - Spirula Studio: `Dockerfile.spirula` の `SPIRULA_TAG` と `SPIRULA_COMMIT` を両方変更する。
-- LichtFeld Studio: `Dockerfile.lichtfeld` の `LICHTFELD_TAG`、`LICHTFELD_COMMIT`、`VCPKG_COMMIT` を変更する。
+- LichtFeld Studio: `Dockerfile.lichtfeld` の `LICHTFELD_TAG`、`LICHTFELD_COMMIT`、`VCPKG_COMMIT` を変更する。`Dockerfile.lfsextra`（インストール手順から漏れるファイルを補う）も同じ値にそろえる。
 
 両アプリは別々のイメージ（タグ `名前-バージョン-ハッシュ`）としてビルドし、それぞれのDockerfileを変更しない限り再利用する。
 
