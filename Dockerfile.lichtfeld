@@ -47,6 +47,14 @@ RUN git clone --depth 1 --branch "$LICHTFELD_TAG" --recurse-submodules --shallow
 
 WORKDIR /src
 
+# PopSift, which SLAM uses, is the only part whose GPU code consists of linked pieces.
+# In a portable build the CUDA runtime links them at start, which fails on an RTX PRO
+# 4000 Blackwell ("device kernel image is invalid") and ends the application. Ship it
+# compiled for every supported GPU generation instead.
+RUN sed -i 's/CUDA_ARCHITECTURES "${LichtFeld-Studio_CUDA_ARCH}"/CUDA_ARCHITECTURES "75-real;80-real;86-real;89-real;90-real;100-real;120-real"/' \
+      external/popsift/CMakeLists.txt; \
+    grep -q '120-real' external/popsift/CMakeLists.txt
+
 # BUILD_PORTABLE compiles CUDA code for SM 7.5+ and lets the driver finish it
 # at first start, so one image runs on whichever GPU the Pod gets.
 RUN python3 tools/ci_retry_configure.py -- cmake -B build -S . -G Ninja \
@@ -63,6 +71,7 @@ RUN cmake --build build -j "$(nproc)"
 
 RUN cmake --install build --prefix /opt/lichtfeld; \
     test -x /opt/lichtfeld/bin/run_lichtfeld.sh; \
+    cuobjdump -lelf /opt/lichtfeld/bin/LichtFeld-Studio | grep 'sm_120.cubin'; \
     printf 'https://github.com/MrNeRF/LichtFeld-Studio\n%s %s\n' \
       "$LICHTFELD_TAG" "$LICHTFELD_COMMIT" > /opt/lichtfeld/SOURCE.txt
 
