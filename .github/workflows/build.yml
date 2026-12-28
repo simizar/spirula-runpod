@@ -97,7 +97,7 @@ jobs:
 
       - name: Validate scripts
         run: |
-          for script in start-desktop.sh download-gdrive.sh lichtfeld.sh trust-desktop-icons.sh check-gpu.sh; do
+          for script in start-desktop.sh download-gdrive.sh upload-gdrive.sh lichtfeld.sh trust-desktop-icons.sh check-gpu.sh; do
             bash -n "$script"
             # The kernel only honours a shebang in the first two bytes.
             test "$(head -c 2 "$script")" = '#!'

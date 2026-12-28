@@ -47,7 +47,16 @@ mainへ反映するとGitHub Actionsが自動ビルド（README等の.mdだけ�
 5. 新しいボリュームなら `RCLONE_CONF_B64` にRunPod Secretを参照させる。既存の永続rclone設定があればそちらを優先する。
 6. デスクトップへ接続し、studio端末を開く。
 
-## 3. Driveから取得する
+## 3. Driveとやり取りする
+
+| アイコン | 端末 | コピー元 → コピー先 |
+|---|---|---|
+| Google Driveから取得 | `download-gdrive.sh` | Driveの `runpod_workspace/input` → `/workspace/Spirula_Input` |
+| Google Driveへ保存 | `upload-gdrive.sh` | `/workspace/Spirula_Output` → Driveの `runpod_workspace/output` |
+
+どちらもコピーで、コピー先だけにあるファイルは消えない。同じ名前のファイルは上書きされる。保存にはrclone設定のscopeを `drive` にする必要がある。
+
+### Driveから取得する
 
 まずコピー予定を確認:
 

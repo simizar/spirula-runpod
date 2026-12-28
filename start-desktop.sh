@@ -25,14 +25,16 @@ allow_studio() {
 
 mkdir -p /workspace
 allow_studio /workspace
-# Prepare only the managed input directory; leave other volume data untouched.
-if [[ -L /workspace/Spirula_Input ]]; then
-  echo 'Spirula_Input must be a real directory, not a symlink.' >&2
-  exit 1
-fi
-if mkdir -p /workspace/Spirula_Input; then
-  allow_studio /workspace/Spirula_Input
-fi
+# Prepare only the managed transfer directories; leave other volume data untouched.
+for directory in /workspace/Spirula_Input /workspace/Spirula_Output; do
+  if [[ -L "$directory" ]]; then
+    echo "$directory must be a real directory, not a symlink." >&2
+    exit 1
+  fi
+  if mkdir -p "$directory"; then
+    allow_studio "$directory"
+  fi
+done
 
 # Run as studio so that the files it creates need no chown.
 install -d -o studio -g studio /home/studio/.config
@@ -52,6 +54,7 @@ install -o studio -g studio -m 0755 \
   /usr/share/applications/spirula-studio.desktop \
   /usr/share/applications/lichtfeld-studio.desktop \
   /usr/share/applications/gdrive-download.desktop \
+  /usr/share/applications/gdrive-upload.desktop \
   /home/studio/Desktop/
 
 # XFCEの起動設定
