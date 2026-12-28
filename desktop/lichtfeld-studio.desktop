@@ -4,6 +4,6 @@ Name=LichtFeld Studio
 Comment=Gaussian splatting training and editing
 Exec=/usr/local/bin/lichtfeld
 Icon=/opt/lichtfeld/share/LichtFeld-Studio/assets/lichtfeld-icon.png
-Path=/workspace
+Path=/home/studio/Spirula_Output
 Terminal=false
 Categories=Graphics;3DGraphics;

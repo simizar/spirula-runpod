@@ -176,6 +176,7 @@ jobs:
           wait_for_desktop "first start"
           sleep 5
           docker exec desktop pgrep -u studio -x xfce4-session
+          docker exec -u studio desktop test -w /home/studio/Spirula_Output
           # A killed container must come back too.
           docker kill desktop
           docker start desktop

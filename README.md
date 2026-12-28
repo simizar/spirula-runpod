@@ -53,9 +53,15 @@ mainへ反映するとGitHub Actionsが自動ビルド（README等の.mdだけ�
 | アイコン | 端末 | コピー元 → コピー先 |
 |---|---|---|
 | Google Driveから取得 | `download-gdrive.sh` | Driveの `runpod_workspace/input` → `/workspace/Spirula_Input` |
-| Google Driveへ保存 | `upload-gdrive.sh` | `/workspace/Spirula_Output` → Driveの `runpod_workspace/output` |
+| Google Driveへ保存 | `upload-gdrive.sh` | `/home/studio/Spirula_Output` → Driveの `runpod_workspace/output` |
 
 どちらもコピーで、コピー先だけにあるファイルは消えない。同じ名前のファイルは上書きされる。保存にはrclone設定のscopeを `drive` にする必要がある。
+
+### 成果物の保存先
+
+成果物は `/home/studio/Spirula_Output` に保存する。Podのコンテナディスク上にあり、**Podを停止・再起動すると消える**ので、終わったらすぐDriveへ保存する。
+Spirulaの「終了時に実行するコマンド」に `upload-gdrive.sh` を指定すると、終了時に自動で保存する（失敗時も実行、自分で止めたときは実行しない）。
+Driveでは同じ名前のファイルが上書きされるので、作業ごとに `Spirula_Output` の下へフォルダを分ける。
 
 ### Driveから取得する
 

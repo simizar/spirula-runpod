@@ -25,8 +25,8 @@ allow_studio() {
 
 mkdir -p /workspace
 allow_studio /workspace
-# Prepare only the managed transfer directories; leave other volume data untouched.
-for directory in /workspace/Spirula_Input /workspace/Spirula_Output; do
+# Prepare only the managed transfer directory; leave other volume data untouched.
+for directory in /workspace/Spirula_Input; do
   if [[ -L "$directory" ]]; then
     echo "$directory must be a real directory, not a symlink." >&2
     exit 1
@@ -45,6 +45,9 @@ unset RCLONE_CONF_B64
 
 # studioユーザーのホームを準備
 mkdir -p /home/studio/.vnc
+# Results go to the container disk, which is erased when the Pod stops, because the
+# volume is small. upload-gdrive.sh copies them to Google Drive.
+mkdir -p /home/studio/Spirula_Output
 # -h: do not follow the ~/.config/rclone symlink onto the volume.
 chown -hR studio:studio /home/studio
 

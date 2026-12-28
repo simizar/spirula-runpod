@@ -20,7 +20,8 @@ if ! rclone listremotes | grep -Fxq 'gdrive:'; then
   echo 'rclone設定に gdrive: がありません。remote名を確認してください。' >&2
   exit 1
 fi
-source=/workspace/Spirula_Output
+# On the container disk: the volume is too small for results.
+source=/home/studio/Spirula_Output
 if [[ -z $(find "$source" -type f -print -quit 2>/dev/null) ]]; then
   echo "$source に送るファイルがありません。" >&2
   exit 1
