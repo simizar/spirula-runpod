@@ -1,5 +1,5 @@
 # The applications are built by Dockerfile.spirula, Dockerfile.lichtfeld and
-# Dockerfile.openmesh (a library missing from LichtFeld's install);
+# Dockerfile.openmesh (libraries missing from LichtFeld's install);
 # the workflow passes the exact image references.
 ARG SPIRULA_IMAGE
 ARG LICHTFELD_IMAGE

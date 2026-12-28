@@ -1,9 +1,9 @@
 # LichtFeld Studio's portable install collects the libraries of its program but not
-# those of its Python module, which draws the menus and most panels: one library,
-# libOpenMeshTools, is left out. Build just that one from LichtFeld's own source
-# instead of repeating the hours-long LichtFeld build.
+# those of its Python module, which draws the menus and most panels: the two OpenMesh
+# libraries are left out. Build just those from LichtFeld's own source instead of
+# repeating the hours-long LichtFeld build.
 # Keep the version equal to Dockerfile.lichtfeld. Drop this file once upstream
-# installs the library.
+# installs the libraries.
 FROM ubuntu:24.04 AS build
 
 SHELL ["/bin/bash", "-o", "pipefail", "-ec"]
@@ -24,8 +24,10 @@ RUN mkdir /wrapper; \
       'set(CMAKE_CXX_STANDARD 23)' 'add_subdirectory(/src/external/OpenMesh OpenMesh EXCLUDE_FROM_ALL)' \
       > /wrapper/CMakeLists.txt; \
     CC=gcc-14 CXX=g++-14 cmake -S /wrapper -B /build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF; \
-    cmake --build /build --target OpenMeshTools; \
-    install -D -t /out/opt/lichtfeld/lib "$(find /build -type f -name 'libOpenMeshTools.so.*')"
+    cmake --build /build --target OpenMeshCore OpenMeshTools; \
+    install -D -t /out/opt/lichtfeld/lib \
+      "$(find /build -type f -name 'libOpenMeshCore.so.*')" \
+      "$(find /build -type f -name 'libOpenMeshTools.so.*')"
 
 FROM scratch
 COPY --from=build /out/ /
