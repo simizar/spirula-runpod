@@ -1,6 +1,7 @@
 #include <cmath>
 #include <iostream>
 #include <vector>
+#include <popsift/features.h>
 #include <popsift/popsift.h>
 int main() {
     try {
