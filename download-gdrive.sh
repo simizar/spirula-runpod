@@ -30,5 +30,8 @@ if [[ ! -w /workspace/Spirula_Input ]]; then
   echo '/workspace/Spirula_Input に書き込めません。所有者・権限を確認してください。' >&2
   exit 1
 fi
+# RunPod volumes refuse to set file times, which rclone reports as a failed copy.
+# Without times, files already present are compared by size only.
 # copy preserves destination-only files. Extra flags allow --dry-run, for example.
-exec rclone copy 'gdrive:runpod_workspace/input' /workspace/Spirula_Input --progress "$@"
+exec rclone copy 'gdrive:runpod_workspace/input' /workspace/Spirula_Input \
+  --local-no-set-modtime --progress "$@"
