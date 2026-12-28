@@ -62,7 +62,8 @@ RUN useradd -m -s /bin/bash studio; \
 COPY --chmod=0755 start-desktop.sh init-rclone.py download-gdrive.sh \
   trust-desktop-icons.sh check-gpu.sh /usr/local/bin/
 COPY --chmod=0755 lichtfeld.sh /usr/local/bin/lichtfeld
-COPY --chmod=0644 desktop/spirula-studio.desktop desktop/lichtfeld-studio.desktop /usr/share/applications/
+COPY --chmod=0644 desktop/spirula-studio.desktop desktop/lichtfeld-studio.desktop \
+  desktop/gdrive-download.desktop /usr/share/applications/
 COPY --chmod=0644 desktop/trust-desktop-icons.desktop desktop/check-gpu.desktop /etc/xdg/autostart/
 
 WORKDIR /workspace

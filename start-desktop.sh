@@ -51,6 +51,7 @@ install -d -o studio -g studio /home/studio/Desktop
 install -o studio -g studio -m 0755 \
   /usr/share/applications/spirula-studio.desktop \
   /usr/share/applications/lichtfeld-studio.desktop \
+  /usr/share/applications/gdrive-download.desktop \
   /home/studio/Desktop/
 
 # XFCEの起動設定

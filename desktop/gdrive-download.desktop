@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Google Driveから取得
+Comment=runpod_workspace/input を /workspace/Spirula_Input にコピーする
+Exec=xfce4-terminal --hold --title "Google Driveから取得" --execute /usr/local/bin/download-gdrive.sh
+Icon=folder-download
+Terminal=false
+Categories=Network;FileTransfer;

@@ -55,7 +55,7 @@ mainへ反映するとGitHub Actionsが自動ビルド（README等の.mdだけ�
 download-gdrive.sh --dry-run
 ```
 
-次に実行:
+次に実行（デスクトップの「Google Driveから取得」アイコンでも同じ処理が動く）:
 
 ```sh
 download-gdrive.sh
