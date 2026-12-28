@@ -164,7 +164,7 @@ jobs:
             cd /opt/lichtfeld/bin
             ls -d /opt/lichtfeld/lib/python* 2>/dev/null || true
             # The install has no standard library of its own, so the application uses
-            # that of Ubuntu's Python 3.12, and so does this test.
+            # the one of Ubuntu Python 3.12, and so does this test.
             export LD_LIBRARY_PATH=/opt/lichtfeld/lib
             /usr/bin/python3 -c "import sys; sys.path.insert(0, \".\"); import lichtfeld, lfs_plugins; print(\"loaded\", lichtfeld.__file__, lfs_plugins.__file__)"
           '
