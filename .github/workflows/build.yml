@@ -17,6 +17,8 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
       - run: |
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
-          docker create --name lfs "ghcr.io/${{ github.repository_owner }}/spirula-runpod:$(./component-tag.sh lichtfeld)" x
-          docker cp lfs:/opt/lichtfeld /tmp/lfs
-          docker run --rm -v /tmp/lfs:/lfs -v "$PWD:/w" nvidia/cuda:12.8.0-devel-ubuntu24.04 bash /w/diag.sh
+          docker run --rm -v "$PWD:/w" nvidia/cuda:12.8.0-devel-ubuntu24.04 bash /w/diag.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: popsift
+          path: out/
