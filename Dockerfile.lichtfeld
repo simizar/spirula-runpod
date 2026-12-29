@@ -55,6 +55,13 @@ RUN sed -i 's/CUDA_ARCHITECTURES "${LichtFeld-Studio_CUDA_ARCH}"/CUDA_ARCHITECTU
       external/popsift/CMakeLists.txt; \
     grep -q '120-real' external/popsift/CMakeLists.txt
 
+# Size the training image cache by the Pod's memory limit, not by the host's RAM.
+# The checksum makes a change of the script also change this file, and so the image tag.
+ARG MEMORY_PATCH_SHA256=1bb4ba4d2c8acec383f21f3413b8e6730c6e4f24ce9ae44b063fd91c170e11bd
+COPY lichtfeld-container-memory.py /tmp/
+RUN echo "$MEMORY_PATCH_SHA256  /tmp/lichtfeld-container-memory.py" | sha256sum -c -; \
+    python3 /tmp/lichtfeld-container-memory.py src/io/cache_image_loader.cpp
+
 # BUILD_PORTABLE compiles CUDA code for SM 7.5+ and lets the driver finish it
 # at first start, so one image runs on whichever GPU the Pod gets.
 RUN python3 tools/ci_retry_configure.py -- cmake -B build -S . -G Ninja \
