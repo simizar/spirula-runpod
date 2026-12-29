@@ -57,15 +57,16 @@ mainへ反映するとGitHub Actionsが自動ビルド（README等の.mdだけ�
 | アイコン | 端末 | コピー元 → コピー先 |
 |---|---|---|
 | Google Driveから取得 | `download-gdrive.sh` | Driveの `runpod_workspace/input` → `/workspace/Spirula_Input` |
-| Google Driveへ保存 | `upload-gdrive.sh` | `/home/studio/Spirula_Output` → Driveの `runpod_workspace/output` |
+| Google Driveへ保存 | `upload-gdrive.sh` | `/home/studio/Spirula_Output` → Driveの `runpod_workspace/output`（フォルダはZIPにまとめる） |
+| Google Driveから戻す | `restore-gdrive.sh` | Driveの `runpod_workspace/output` のZIPを選ぶ → `/home/studio/Spirula_Output` に展開 |
 
-どちらもコピーで、コピー先だけにあるファイルは消えない。同じ名前のファイルは上書きされる。保存にはrclone設定のscopeを `drive` にする必要がある。
+どれもコピーで、コピー先だけにあるファイルは消えない。取得では同じ名前のファイルが上書きされる。戻すときは、Podにすでにあるファイルを上書きしない。保存にはrclone設定のscopeを `drive` にする必要がある。
 
 ### 成果物の保存先
 
 成果物は `/home/studio/Spirula_Output` に保存する。Podのコンテナディスク上にあり、**Podを停止・再起動すると消える**ので、終わったらすぐDriveへ保存する。
 Spirulaの「終了時に実行するコマンド」に `upload-gdrive.sh` を指定すると、終了時に自動で保存する（失敗時も実行、自分で止めたときは実行しない）。
-Driveでは同じ名前のファイルが上書きされるので、作業ごとに `Spirula_Output` の下へフォルダを分ける。
+`Spirula_Output` 直下のフォルダごとに `フォルダ名.zip` を作って送る。直下の `.ply` やZIPはそのまま送る。変わっていないフォルダは送り直さない。同じPodで保存し直すと上書きになり、以前のPodで保存した同じ名前のファイルは `runpod_workspace/output_previous/日時` へ移す。ZIPの分だけコンテナディスクを使う。空きが足りなければフォルダのまま送る。
 
 ### Driveから取得する
 

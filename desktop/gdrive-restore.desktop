@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Google Driveから戻す
+Comment=runpod_workspace/output のZIPを選び、/home/studio/Spirula_Output に展開する
+Exec=xfce4-terminal --hold --title "Google Driveから戻す" --execute /usr/local/bin/restore-gdrive.sh
+Icon=edit-undo
+Terminal=false
+Categories=Network;FileTransfer;

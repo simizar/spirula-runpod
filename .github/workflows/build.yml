@@ -97,7 +97,7 @@ jobs:
 
       - name: Validate scripts
         run: |
-          for script in start-desktop.sh download-gdrive.sh upload-gdrive.sh spirula.sh lichtfeld.sh trust-desktop-icons.sh check-gpu.sh show-version.sh; do
+          for script in start-desktop.sh download-gdrive.sh upload-gdrive.sh restore-gdrive.sh spirula.sh lichtfeld.sh trust-desktop-icons.sh check-gpu.sh show-version.sh; do
             bash -n "$script"
             # The kernel only honours a shebang in the first two bytes.
             test "$(head -c 2 "$script")" = '#!'
@@ -133,6 +133,10 @@ jobs:
           docker run --rm --entrypoint /bin/bash "$IMAGE" -ec '
             bash -n /usr/local/bin/start-desktop.sh /usr/local/bin/download-gdrive.sh
             test -x /usr/local/bin/download-gdrive.sh
+            bash -n /usr/local/bin/upload-gdrive.sh /usr/local/bin/restore-gdrive.sh
+            test -x /usr/local/bin/upload-gdrive.sh
+            test -x /usr/local/bin/restore-gdrive.sh
+            command -v zip unzip flock
             test ! -e /workspace/.private/rclone/rclone.conf
             test ! -e /home/studio/.config/rclone/rclone.conf
             test -x /usr/lib/firefox/firefox-bin

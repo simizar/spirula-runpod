@@ -4,6 +4,7 @@
 !init-rclone.py
 !download-gdrive.sh
 !upload-gdrive.sh
+!restore-gdrive.sh
 !lichtfeld.sh
 !lichtfeld-container-memory.py
 !spirula.sh

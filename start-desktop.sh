@@ -58,6 +58,7 @@ install -o studio -g studio -m 0755 \
   /usr/share/applications/lichtfeld-studio.desktop \
   /usr/share/applications/gdrive-download.desktop \
   /usr/share/applications/gdrive-upload.desktop \
+  /usr/share/applications/gdrive-restore.desktop \
   /usr/share/applications/image-version.desktop \
   /home/studio/Desktop/
 
