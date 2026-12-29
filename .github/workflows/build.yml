@@ -97,11 +97,16 @@ jobs:
 
       - name: Validate scripts
         run: |
-          for script in start-desktop.sh download-gdrive.sh upload-gdrive.sh spirula.sh lichtfeld.sh trust-desktop-icons.sh check-gpu.sh; do
+          for script in start-desktop.sh download-gdrive.sh upload-gdrive.sh spirula.sh lichtfeld.sh trust-desktop-icons.sh check-gpu.sh show-version.sh; do
             bash -n "$script"
             # The kernel only honours a shebang in the first two bytes.
             test "$(head -c 2 "$script")" = '#!'
           done
+
+      # Date in Japan and commit: the image's tag and the text on its desktop.
+      - name: Name this version
+        id: version
+        run: echo "name=$(TZ=Asia/Tokyo date +%F)-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
 
       # latest moves only on main, so a test build of a branch cannot replace it.
       - name: Build and push Docker image
@@ -115,7 +120,9 @@ jobs:
             SPIRULA_IMAGE=${{ steps.components.outputs.spirula }}
             LICHTFELD_IMAGE=${{ steps.components.outputs.lichtfeld }}
             LFSEXTRA_IMAGE=${{ steps.components.outputs.lfsextra }}
+            IMAGE_VERSION=${{ steps.version.outputs.name }}
           tags: |
+            ghcr.io/${{ github.repository_owner }}/spirula-runpod:${{ steps.version.outputs.name }}
             ${{ github.ref == 'refs/heads/main' && format('ghcr.io/{0}/spirula-runpod:latest', github.repository_owner) || '' }}
             ghcr.io/${{ github.repository_owner }}/spirula-runpod:sha-${{ github.sha }}
 
@@ -194,6 +201,7 @@ jobs:
 
       - name: Start the desktop with the default command
         env:
+          VERSION: ${{ steps.version.outputs.name }}
           IMAGE: ghcr.io/${{ github.repository_owner }}/spirula-runpod@${{ steps.image.outputs.digest }}
         run: |
           # GPU hosts add an NVIDIA EGL driver that crashes Xvnc. Runners have no GPU,
@@ -222,6 +230,8 @@ jobs:
           sleep 5
           docker exec desktop pgrep -u studio -x xfce4-session
           docker exec -u studio desktop test -w /home/studio/Spirula_Output
+          docker exec -u studio desktop show-version.sh
+          docker exec desktop grep -Fx "Name=${VERSION%-*} ${VERSION##*-}" /home/studio/Desktop/image-version.desktop
           # A killed container must come back too.
           docker kill desktop
           docker start desktop

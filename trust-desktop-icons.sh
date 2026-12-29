@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # XFCE asks for confirmation unless a launcher's checksum is recorded.
 # Best effort: without this the first double-click only shows one extra dialog.
-for name in spirula-studio lichtfeld-studio gdrive-download gdrive-upload; do
+for name in spirula-studio lichtfeld-studio gdrive-download gdrive-upload image-version; do
   launcher="$HOME/Desktop/$name.desktop"
   [[ -f "$launcher" ]] || continue
   checksum=$(sha256sum "$launcher" | cut -d' ' -f1)

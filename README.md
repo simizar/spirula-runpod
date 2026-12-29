@@ -23,6 +23,10 @@
 
 Actions → Build Spirula RunPod → Run workflow で対象ブランチを選ぶ。`latest` はmainのビルドでだけ更新されるので、ブランチのビルドで置き換わることはない。
 
+## 起動しているイメージの版を確かめる
+
+デスクトップの日付のアイコン（例 `2026-12-29 xxxxxxx`）に表示され、開くと詳しく見られる（端末では `show-version.sh`）。間をハイフンでつないだものがイメージのタグなので、Runpodでは `ghcr.io/simizar/spirula-runpod:2026-12-29-xxxxxxx` の形で指定すると見比べられる。
+
 ---
 
 # 追加機能の使い方（2026-11-04）

@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=@VERSION@
+Comment=このPodで動いているイメージの版を表示する
+Exec=/usr/local/bin/show-version.sh
+Icon=dialog-information
+Terminal=false
+Categories=System;

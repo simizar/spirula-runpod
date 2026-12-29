@@ -72,12 +72,19 @@ RUN useradd -m -s /bin/bash studio; \
     usermod -aG ssl-cert studio
 
 COPY --chmod=0755 start-desktop.sh init-rclone.py download-gdrive.sh upload-gdrive.sh \
-  trust-desktop-icons.sh check-gpu.sh /usr/local/bin/
+  trust-desktop-icons.sh check-gpu.sh show-version.sh /usr/local/bin/
 COPY --chmod=0755 spirula.sh /usr/local/bin/spirula
 COPY --chmod=0755 lichtfeld.sh /usr/local/bin/lichtfeld
 COPY --chmod=0644 desktop/spirula-studio.desktop desktop/lichtfeld-studio.desktop \
-  desktop/gdrive-download.desktop desktop/gdrive-upload.desktop /usr/share/applications/
+  desktop/gdrive-download.desktop desktop/gdrive-upload.desktop desktop/image-version.desktop \
+  /usr/share/applications/
 COPY --chmod=0644 desktop/trust-desktop-icons.desktop desktop/check-gpu.desktop /etc/xdg/autostart/
+
+# Shown on the desktop, and equal to the image's tag, so a Pod can be told apart.
+# Last, because it differs in every build. The space lets the label wrap, not be cut.
+ARG IMAGE_VERSION=unknown
+RUN echo "$IMAGE_VERSION" > /etc/image-version; \
+    sed -i "s/@VERSION@/${IMAGE_VERSION%-*} ${IMAGE_VERSION##*-}/" /usr/share/applications/image-version.desktop
 
 WORKDIR /workspace
 EXPOSE 8444
