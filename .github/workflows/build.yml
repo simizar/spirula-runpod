@@ -236,7 +236,7 @@ jobs:
           sleep 5
           docker exec desktop pgrep -u studio -x xfce4-session
           # stop-when-done.py finds its Pod through the desktop's environment.
-          docker exec desktop bash -ec 'grep -qz "^RUNPOD_POD_ID=test$" "/proc/$(pgrep -u studio -x xfce4-session | head -n 1)/environ"'
+          docker exec -u studio desktop bash -ec 'grep -qz "^RUNPOD_POD_ID=test$" "/proc/$(pgrep -u studio -x xfce4-session | head -n 1)/environ"'
           docker exec -u studio desktop test -w /home/studio/Spirula_Output
           docker exec -u studio desktop show-version.sh
           docker exec desktop grep -Fx "Name=${VERSION%-*} ${VERSION##*-}" /home/studio/Desktop/image-version.desktop
