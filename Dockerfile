@@ -71,12 +71,12 @@ COPY --from=lfsextra /opt/lichtfeld /opt/lichtfeld
 RUN useradd -m -s /bin/bash studio; \
     usermod -aG ssl-cert studio
 
-COPY --chmod=0755 start-desktop.sh init-rclone.py download-gdrive.sh upload-gdrive.sh restore-gdrive.sh \
+COPY --chmod=0755 start-desktop.sh init-rclone.py download-gdrive.sh upload-gdrive.sh restore-gdrive.sh stop-when-done.py \
   trust-desktop-icons.sh check-gpu.sh show-version.sh /usr/local/bin/
 COPY --chmod=0755 spirula.sh /usr/local/bin/spirula
 COPY --chmod=0755 lichtfeld.sh /usr/local/bin/lichtfeld
 COPY --chmod=0644 desktop/spirula-studio.desktop desktop/lichtfeld-studio.desktop \
-  desktop/gdrive-download.desktop desktop/gdrive-upload.desktop desktop/gdrive-restore.desktop desktop/image-version.desktop \
+  desktop/gdrive-download.desktop desktop/gdrive-upload.desktop desktop/gdrive-restore.desktop desktop/stop-when-done.desktop desktop/image-version.desktop \
   /usr/share/applications/
 COPY --chmod=0644 desktop/trust-desktop-icons.desktop desktop/check-gpu.desktop /etc/xdg/autostart/
 

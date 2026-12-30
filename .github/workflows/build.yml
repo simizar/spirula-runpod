@@ -136,6 +136,8 @@ jobs:
             bash -n /usr/local/bin/upload-gdrive.sh /usr/local/bin/restore-gdrive.sh
             test -x /usr/local/bin/upload-gdrive.sh
             test -x /usr/local/bin/restore-gdrive.sh
+            # Outside Runpod it must refuse, not wait or stop anything.
+            if runuser -u studio -- env -u RUNPOD_POD_ID stop-when-done.py; then exit 1; fi
             command -v zip unzip flock
             test ! -e /workspace/.private/rclone/rclone.conf
             test ! -e /home/studio/.config/rclone/rclone.conf
@@ -219,7 +221,7 @@ jobs:
           docker run -d --name desktop -p 8444:8444 \
             -v "$RUNNER_TEMP/egl:/opt/egl-test:ro" \
             -v "$RUNNER_TEMP/egl/10_nvidia.json:/usr/share/glvnd/egl_vendor.d/10_nvidia.json:ro" \
-            -e VNC_PASSWORD="$(openssl rand -hex 12)" "$IMAGE"
+            -e RUNPOD_POD_ID=test -e VNC_PASSWORD="$(openssl rand -hex 12)" "$IMAGE"
           wait_for_desktop() {
             for _ in $(seq 30); do
               code=$(curl -ks -o /dev/null -w '%{http_code}' https://localhost:8444/ || true)
@@ -233,6 +235,8 @@ jobs:
           wait_for_desktop "first start"
           sleep 5
           docker exec desktop pgrep -u studio -x xfce4-session
+          # stop-when-done.py finds its Pod through the desktop's environment.
+          docker exec desktop bash -ec 'grep -qz "^RUNPOD_POD_ID=test$" "/proc/$(pgrep -u studio -x xfce4-session | head -n 1)/environ"'
           docker exec -u studio desktop test -w /home/studio/Spirula_Output
           docker exec -u studio desktop show-version.sh
           docker exec desktop grep -Fx "Name=${VERSION%-*} ${VERSION##*-}" /home/studio/Desktop/image-version.desktop

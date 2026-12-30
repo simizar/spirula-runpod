@@ -5,6 +5,7 @@
 !download-gdrive.sh
 !upload-gdrive.sh
 !restore-gdrive.sh
+!stop-when-done.py
 !lichtfeld.sh
 !lichtfeld-container-memory.py
 !spirula.sh

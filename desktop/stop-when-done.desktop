@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=学習後に保存してPodを止める
+Comment=LichtFeldの学習が終わったら、結果をGoogle Driveへ保存してこのPodを止める
+Exec=xfce4-terminal --hold --title "学習後に保存してPodを止める" --execute /usr/local/bin/stop-when-done.py
+Icon=system-shutdown
+Terminal=false
+Categories=Utility;

@@ -68,6 +68,16 @@ mainへ反映するとGitHub Actionsが自動ビルド（README等の.mdだけ�
 Spirulaの「終了時に実行するコマンド」に `upload-gdrive.sh` を指定すると、終了時に自動で保存する（失敗時も実行、自分で止めたときは実行しない）。
 `Spirula_Output` 直下のフォルダごとに `フォルダ名.zip` を作って送る。直下の `.ply` やZIPはそのまま送る。変わっていないフォルダは送り直さない。同じPodで保存し直すと上書きになり、以前のPodで保存した同じ名前のファイルは `runpod_workspace/output_previous/日時` へ移す。ZIPの分だけコンテナディスクを使う。空きが足りなければフォルダのまま送る。
 
+### 学習が終わったら保存してPodを止める
+
+デスクトップの「学習後に保存してPodを止める」（`stop-when-done.py`）を開いておくと、LichtFeldの学習が完走したときに、学習結果をPLYで書き出し、`Spirula_Output` をDriveへ保存し、3分待ってからPodを停止する。学習の前でも途中でも開ける。
+
+- 取り消すには、ウィンドウを閉じるか Ctrl+C を押す。
+- 途中で止めた学習、エラーで終わった学習、書き出しやDriveへの保存に失敗したときは、Podを止めない。
+- 学習を待たずに、いまある成果物を保存して止めるには `stop-when-done.py --now` を実行する。
+- Podは削除（Terminate）ではなく停止（Stop）する。コンテナディスクのデータは消える。
+- RunPodが自動で設定する `RUNPOD_POD_ID` と `RUNPOD_API_KEY` を使うので、設定は不要。
+
 ### Driveから取得する
 
 まずコピー予定を確認:
