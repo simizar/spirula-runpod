@@ -18,7 +18,8 @@ RESULTS = Path("/home/studio/Spirula_Output")
 UPLOAD = "/usr/local/bin/upload-gdrive.sh"
 # LichtFeld's own control server; it only listens inside the Pod.
 LICHTFELD = os.environ.get("LICHTFELD_MCP_URL", "http://127.0.0.1:45677/mcp")
-RUNPOD = os.environ.get("RUNPOD_REST_URL", "https://rest.runpod.io/v1")
+RUNPOD_V2 = os.environ.get("RUNPOD_V2_URL", "https://api.runpod.io/v2")
+RUNPOD_V1 = os.environ.get("RUNPOD_V1_URL", "https://rest.runpod.io/v1")
 POLL = float(os.environ.get("STOP_WHEN_DONE_POLL", 15))
 GRACE = int(os.environ.get("STOP_WHEN_DONE_GRACE", 180))
 # While LichtFeld is busy it answers late. Give up only when it is gone for good.
@@ -139,28 +140,50 @@ def export_model(iteration):
     say(f"書き出しました（{path.stat().st_size / 1e6:,.0f} MB）。")
 
 
-def pod_request(method, suffix=""):
-    pod = os.environ["RUNPOD_POD_ID"]
+def pod_request(base, method, suffix="", body=None):
     # Without a User-Agent of its own, Python is refused by some web front ends.
-    headers = {"Authorization": f"Bearer {os.environ['RUNPOD_API_KEY']}", "User-Agent": "spirula-runpod"}
-    return post(f"{RUNPOD}/pods/{pod}{suffix}", None, headers, 60, method)
+    headers = {"Authorization": f"Bearer {os.environ['RUNPOD_API_KEY']}", "User-Agent": "spirula-runpod",
+               "Content-Type": "application/json"}
+    return post(f"{base}/pods/{os.environ['RUNPOD_POD_ID']}{suffix}", body, headers, 60, method)
+
+
+def describe(error):
+    if isinstance(error, urllib.error.HTTPError):
+        return f"HTTP {error.code} {error.read(300).decode(errors='replace')}".strip()
+    return str(error)
+
+
+def check_runpod():
+    """Only a warning: reading may be refused where stopping is allowed."""
+    problems = []
+    for name, base in (("v2", RUNPOD_V2), ("v1", RUNPOD_V1)):
+        try:
+            pod_request(base, "GET")
+            say(f"Runpodに接続できました（{name}）。")
+            return
+        except OSError as error:
+            problems.append(f"{name}: {describe(error)}")
+    say("注意：Runpodに確認できませんでした。最後に止められない可能性があります。")
+    for problem in problems:
+        say(f"  {problem}")
 
 
 def stop_pod():
+    problems = []
     for attempt in range(5):
-        try:
-            pod_request("POST", "/stop")
-            say("停止を依頼しました。まもなくこの画面は切れます。")
-            time.sleep(600 if GRACE else 0)
-            return
-        except urllib.error.HTTPError as error:
-            problem = f"HTTP {error.code} {error.read(300).decode(errors='replace')}"
-            if error.code in (400, 401, 403, 404):
-                break
-        except OSError as error:
-            problem = str(error)
+        problems = []
+        # v2 is Runpod's current API. The older one stays as a second way.
+        for name, base, suffix, body in (("v2", RUNPOD_V2, "/action", {"action": "stop"}),
+                                         ("v1", RUNPOD_V1, "/stop", None)):
+            try:
+                pod_request(base, "POST", suffix, body)
+                say("停止を依頼しました。まもなくこの画面は切れます。")
+                time.sleep(600 if GRACE else 0)
+                return
+            except OSError as error:
+                problems.append(f"{name}: {describe(error)}")
         time.sleep(POLL)
-    give_up(f"Runpodに停止を断られました（{problem}）。結果はDriveに保存済みです。")
+    give_up("Runpodに停止を頼めませんでした。結果はDriveに保存済みです。\n" + "\n".join(problems))
 
 
 def main():
@@ -171,12 +194,7 @@ def main():
     say()
     if not os.environ.get("RUNPOD_POD_ID") or not os.environ.get("RUNPOD_API_KEY"):
         give_up("RunpodのPodの情報が見つからないため、自動では止められません。")
-    try:
-        pod_request("GET")
-    except urllib.error.HTTPError as error:
-        say(f"注意：Runpodへの確認が HTTP {error.code} でした。最後に止められない可能性があります。")
-    except OSError as error:
-        say(f"注意：Runpodに接続できませんでした（{error}）。最後に止められない可能性があります。")
+    check_runpod()
     # Better to learn about a broken Drive setting now than after hours of training.
     if subprocess.run(["rclone", "lsf", "gdrive:", "--max-depth", "1"], stdout=subprocess.DEVNULL, timeout=300,
                       env={**os.environ, "RCLONE_CONFIG": "/home/studio/.config/rclone/rclone.conf"}).returncode:
